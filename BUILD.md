@@ -37,24 +37,24 @@ cp -r "$SRC/licenses" "$SRC/models.json" windows-app/
 
 Set LLVM_MINGW to the toolchain root for the copy step. The linker wrapper selects the LLVM unwind runtime.
 
-## Android ARM64
+## Android
 
-Use NDK r27c, SDK platform 35, Android build tools 35.0.0, JDK 21 and Kotlin 2.0.21. Set NDK, APIDIR, BUILDTOOLS and KOTLIN_HOME to their absolute directories. APIDIR must contain android.jar. Use a separate local keystore and set KEYSTORE to its absolute path, KEY_ALIAS to the signing alias and SIGN_PASS to its password. Do not commit credentials. The package script recreates android/out.
+Use NDK r27c, SDK platform 35, Android build tools 35.0.0, JDK 21, Kotlin 2.0.21, CMake and Ninja. The build creates one signed APK containing native libraries for ARM64, ARMv7, x86 and x86_64. Set ANDROID_HOME, NDK, APIDIR, BUILDTOOLS and KOTLIN_HOME to their absolute directories. APIDIR must contain android.jar. Use a separate local keystore and set KEYSTORE to its absolute path, KEY_ALIAS to the signing alias and SIGN_PASS to its password. Do not commit credentials.
 
 ```sh
-rustup target add aarch64-linux-android
-export PATH="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin:$PATH"
-export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=aarch64-linux-android28-clang
-bash "$SRC/native/build.sh" android speech
-bash "$SRC/native/build.sh" android writer
-RUSTFLAGS="-C link-arg=-Wl,-z,max-page-size=16384" cargo build --release --locked --lib --target aarch64-linux-android --manifest-path "$SRC/core/Cargo.toml"
-export LIBS="$PWD/arm"
-mkdir -p "$LIBS"
-cp "$SRC/core/target/aarch64-linux-android/release/liboffscript.so" android-writer/libwriter.so android-speech/libspeech.so "$NDK"/toolchains/llvm/prebuilt/linux-x86_64/lib/clang/*/lib/linux/aarch64/libomp.so "$LIBS/"
-llvm-strip "$LIBS"/*.so
-cd "$SRC/android"
-bash build.sh
+rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
+export ANDROID_HOME=/absolute/path/to/Android/Sdk
+export NDK="$ANDROID_HOME/ndk/27.2.12479018"
+export APIDIR="$ANDROID_HOME/platforms/android-35"
+export BUILDTOOLS="$ANDROID_HOME/build-tools/35.0.0"
+export KOTLIN_HOME=/absolute/path/to/kotlin-compiler-2.0.21
+export KEYSTORE=/absolute/path/to/offscript-release.jks
+export KEY_ALIAS=offscript
+export SIGN_PASS='your-keystore-password'
+bash "$SRC/android/build-all.sh"
 ```
+
+The resulting APK is `android/out/OffScript.apk`. GitHub Actions builds this Android APK for all four ABIs and does not build the desktop packages. Configure the `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEY_ALIAS` and `ANDROID_SIGNING_PASSWORD` repository secrets to reuse a stable release key; without them, the workflow signs with a one-run key, so that APK cannot be upgraded by later signed builds.
 
 ## Tests and resources
 

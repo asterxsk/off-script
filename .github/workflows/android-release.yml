@@ -1,0 +1,114 @@
+name: Android release
+
+on:
+  push:
+    paths:
+      - ".github/workflows/android-release.yml"
+      - "android/**"
+      - "core/**"
+      - "native/**"
+      - "licenses/**"
+      - "web/**"
+      - "BUILD.md"
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing release tag to attach the Android APK to (leave empty for an artifact only)
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    name: Universal Android APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name || github.ref }}
+
+      - name: Install Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install Android SDK and NDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android platform and build tools
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
+
+      - name: Install Rust and Android targets
+        run: |
+          rustup toolchain install 1.90.0 --profile minimal \
+            --target aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+          rustup default 1.90.0
+
+      - name: Install native build tools
+        run: sudo apt-get update && sudo apt-get install -y cmake ninja-build
+
+      - name: Install Kotlin compiler
+        run: |
+          curl -fsSLo "$RUNNER_TEMP/kotlin.zip" \
+            https://github.com/JetBrains/kotlin/releases/download/v2.0.21/kotlin-compiler-2.0.21.zip
+          mkdir -p "$RUNNER_TEMP/kotlin"
+          unzip -q "$RUNNER_TEMP/kotlin.zip" -d "$RUNNER_TEMP/kotlin"
+          echo "KOTLIN_HOME=$RUNNER_TEMP/kotlin/kotlinc" >> "$GITHUB_ENV"
+
+      - name: Build and sign universal APK
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_SIGNING_PASSWORD: ${{ secrets.ANDROID_SIGNING_PASSWORD }}
+        run: |
+          export ANDROID_HOME="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          export APIDIR="$ANDROID_HOME/platforms/android-35"
+          export BUILDTOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          export NDK="$ANDROID_HOME/ndk/27.2.12479018"
+          export KEYSTORE="$RUNNER_TEMP/offscript-release.jks"
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            if [ -z "$ANDROID_KEY_ALIAS" ] || [ -z "$ANDROID_SIGNING_PASSWORD" ]; then
+              echo "Set ANDROID_KEY_ALIAS and ANDROID_SIGNING_PASSWORD with ANDROID_KEYSTORE_BASE64." >&2
+              exit 1
+            fi
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+            export KEY_ALIAS="$ANDROID_KEY_ALIAS"
+            export SIGN_PASS="$ANDROID_SIGNING_PASSWORD"
+            echo "KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+            echo "SIGN_PASS=$SIGN_PASS" >> "$GITHUB_ENV"
+          elif [ -n "$ANDROID_KEY_ALIAS" ] || [ -n "$ANDROID_SIGNING_PASSWORD" ]; then
+            echo "Configure all three Android signing secrets, or leave all three unset." >&2
+            exit 1
+          else
+            export KEY_ALIAS=offscript
+            export SIGN_PASS="$(openssl rand -hex 24)"
+            keytool -genkeypair -noprompt -v -keystore "$KEYSTORE" \
+              -storepass "$SIGN_PASS" -keypass "$SIGN_PASS" -alias "$KEY_ALIAS" \
+              -dname "CN=Off Script Release" -keyalg RSA -keysize 3072 -validity 10000
+            echo "KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+            echo "SIGN_PASS=$SIGN_PASS" >> "$GITHUB_ENV"
+          fi
+          echo "KEYSTORE=$KEYSTORE" >> "$GITHUB_ENV"
+          bash android/build-all.sh
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: OffScript-Android
+          path: android/out/OffScript.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Attach APK to release
+        if: github.event_name == 'release' || inputs.release_tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.release_tag }}
+        run: gh release upload "$RELEASE_TAG" android/out/OffScript.apk --repo "$GITHUB_REPOSITORY" --clobber

@@ -4,7 +4,7 @@ Off Script follows your system appearance. Use **Settings → Appearance** to ch
 
 ## Start
 
-- **Android** — Install a locally built APK on a compatible ARM64 phone running Android 9 or newer with a current Android System WebView. Grant microphone access to record. Long-press the launcher icon for Quick idea. Notification permission is separate. Export important notes before uninstalling or replacing this test build.
+- **Android** — Install a locally built APK on a compatible ARM64, ARMv7, x86 or x86_64 device running Android 9 or newer with a current Android System WebView. Grant microphone access to record. Long-press the launcher icon for Quick idea. Notification permission is separate. Export important notes before uninstalling or replacing this test build.
 - **Windows** — Extract the entire archive and launch OffScript.exe from its folder. Keep the three DLLs beside it. This is a portable, unsigned build. It opens Edge in app mode when available and otherwise opens the default browser. Use a current Chromium-based browser. Downloading requires curl on the system path.
 - **Linux** — Extract the archive, enter OffScript-Linux and run `./offscript`. Use a recent x86-64 distribution with glibc, libstdc++, libgomp, curl, xdg-open and a current browser. The notification adapter uses notify-send with action support. The test environment was Debian 13.
 - **Desktop shortcuts** — With the app focused, press Ctrl + Alt + I for a quick recording or Ctrl + K to search. Desktop uses an authenticated loopback service on 127.0.0.1 port 39764. Keep a single editing window open. Closing the window leaves the service running for reminders. Use Settings → Quit Off Script to exit.

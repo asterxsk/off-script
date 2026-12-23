@@ -33,7 +33,7 @@ Audio is deleted after successful transcription by default. You can keep it for 
 | --- | --- | ---: |
 | Windows x64 | Extract the whole archive and run `OffScript.exe` | 4.79 GB |
 | Linux x64 | Extract the archive and run `./offscript` | 4.79 GB |
-| Android 9+ ARM64 | [Build from source](BUILD.md#android-arm64) | 2.19 GB |
+| Android 9+ (ARM64, ARMv7, x86, x86_64) | [Build from source](BUILD.md#android) | 2.19 GB |
 
 Off Script follows your device theme. [Preview light mode](docs/images/home-light.png). Switch between **System**, **Light** and **Dark** in Settings. On desktop, use **Ctrl + K** to search and **Ctrl + Alt + I** to record while the app has focus.
 

@@ -1,0 +1,1 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android"><shortcut android:shortcutId="idea" android:shortcutShortLabel="@string/quick" android:icon="@mipmap/launcher"><intent android:action="app.offscript.QUICK" android:targetPackage="app.offscript" android:targetClass="app.offscript.Main"/></shortcut></shortcuts>

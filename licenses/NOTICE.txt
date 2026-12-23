@@ -1,0 +1,19 @@
+Off Script · third-party acknowledgements
+
+The city index was adapted from the GeoNames cities15000, countryInfo and admin1CodesASCII exports. The app groups, trims and sorts records and adds ASCII aliases. GeoNames, CC BY 4.0
+https://www.geonames.org/
+https://download.geonames.org/export/dump/
+https://creativecommons.org/licenses/by/4.0/
+
+Icons by Lucide contributors. Fonts are DM Sans and Newsreader. License texts accompany the source.
+
+Optional weights obtained separately by the user
+TheStageAI TheWhisper Large V3 Turbo, converted to GGML by CrispStrobe, CC BY 4.0. Q8_0 on Android and F16 on desktop.
+https://huggingface.co/cstr/thewhisper-large-v3-turbo-GGML
+Qwen team Qwen3.5-2B, converted to text-only Q4_K_M by rzrmayur, Apache 2.0.
+https://huggingface.co/rzrmayur/Qwen3.5-2B-Q4_K_M-GGUF
+Thermostatic HumanQwen3.5-4B, converted to Q5_K_M by mradermacher, Apache 2.0.
+https://huggingface.co/mradermacher/HumanQwen3.5-4B-GGUF
+The manifest records file names, hashes and revisions. Off Script makes no changes to these files.
+
+Kotlin stdlib by JetBrains and contributors, Apache 2.0. Android native runtime components include LLVM OpenMP and libc++. See LLVM license. CrispASR and llama.cpp are used through independent C interfaces. See bundled notices for their dependencies.

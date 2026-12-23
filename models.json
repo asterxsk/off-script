@@ -1,0 +1,26 @@
+{
+  "as": {
+    "name": "thewhisper-large-v3-turbo-q8_0.bin",
+    "url": "https://huggingface.co/cstr/thewhisper-large-v3-turbo-GGML/resolve/6ca65424f45f7b73365e2808cfa74d7d62cc3be8/thewhisper-large-v3-turbo-q8_0.bin",
+    "size": 874207906,
+    "sha": "7607eb47d5fe50ff9a5994cbbb3e585649ff77536471df29314a46cbac6aef2e"
+  },
+  "ds": {
+    "name": "thewhisper-large-v3-turbo-f16.bin",
+    "url": "https://huggingface.co/cstr/thewhisper-large-v3-turbo-GGML/resolve/6ca65424f45f7b73365e2808cfa74d7d62cc3be8/thewhisper-large-v3-turbo-f16.bin",
+    "size": 1624575106,
+    "sha": "8f2db0786bdf237c7f69039ddf56ca49fe7383e550e9393a5eca1e87c13383d3"
+  },
+  "aw": {
+    "name": "Qwen3.5-2B-Q4_K_M.gguf",
+    "url": "https://huggingface.co/rzrmayur/Qwen3.5-2B-Q4_K_M-GGUF/resolve/cd4a48bb3ed1d58e34ae7d914278d2f67cef646f/Qwen3.5-2B-Q4_K_M.gguf",
+    "size": 1312164864,
+    "sha": "7389f101404280677a3011a3db22734e53434cb15083e4b309fd3a20f2193b49"
+  },
+  "dw": {
+    "name": "HumanQwen3.5-4B.Q5_K_M.gguf",
+    "url": "https://huggingface.co/mradermacher/HumanQwen3.5-4B-GGUF/resolve/16ef705af79dc9ce40c4ec6fb8c7c9043858d399/HumanQwen3.5-4B.Q5_K_M.gguf",
+    "size": 3161426752,
+    "sha": "cbbf88208a1245e2ca70ecc2f8f28c7c156057340ddbb16bc027ebe7b5e364ab"
+  }
+}

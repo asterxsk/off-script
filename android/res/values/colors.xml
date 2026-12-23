@@ -1,0 +1,12 @@
+<resources>
+  <color name="icon_background">#FDDC6B</color>
+  <color name="canvas">#FCFBF8</color>
+  <bool name="light_bars">true</bool>
+  <style name="OffScript" parent="@android:style/Theme.Material.Light.NoActionBar">
+    <item name="android:windowBackground">@color/canvas</item>
+    <item name="android:statusBarColor">@color/canvas</item>
+    <item name="android:navigationBarColor">@color/canvas</item>
+    <item name="android:windowLightStatusBar">@bool/light_bars</item>
+    <item name="android:windowLightNavigationBar">@bool/light_bars</item>
+  </style>
+</resources>

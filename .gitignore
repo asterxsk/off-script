@@ -1,0 +1,15 @@
+core/target/
+android/out/
+*.jks
+*.keystore
+*.pcm
+*.part
+*.gguf
+*.bin
+*.apk
+__pycache__/
+
+node_modules/
+.env
+*.key
+*.p12

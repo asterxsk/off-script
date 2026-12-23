@@ -1,5 +1,5 @@
 <resources>
-  <color name="icon_background">#FDDC6B</color>
+  <color name="icon_background">#16151A</color>
   <color name="canvas">#FCFBF8</color>
   <bool name="light_bars">true</bool>
   <style name="OffScript" parent="@android:style/Theme.Material.Light.NoActionBar">

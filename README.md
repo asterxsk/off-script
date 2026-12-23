@@ -35,7 +35,7 @@ Audio is deleted after successful transcription by default. You can keep it for 
 | Linux x64 | Extract the archive and run `./offscript` | 4.79 GB |
 | Android 9+ ARM64 | [Build from source](BUILD.md#android-arm64) | 2.19 GB |
 
-Off Script follows your device theme. Switch between **System**, **Light** and **Dark** in Settings. On desktop, use **Ctrl + K** to search and **Ctrl + Alt + I** to record while the app has focus.
+Off Script follows your device theme. [Preview light mode](docs/images/home-light.png). Switch between **System**, **Light** and **Dark** in Settings. On desktop, use **Ctrl + K** to search and **Ctrl + Alt + I** to record while the app has focus.
 
 This is an early preview. Review generated text and suggested times, and export important notes. The screenshots show example notes in the shared interface at a phone-sized viewport. For tested platforms, performance and remaining device checks, see the [validation record](TESTS.md).
 

@@ -31,6 +31,7 @@ cp -r ../../licenses .
 zip -qr base.apk licenses
 zip -q base.apk classes.dex
 zip -qr base.apk lib
-zipalign -f -p 4 base.apk aligned.apk
+zipalign -f -P 16 4 base.apk aligned.apk
 apksigner sign --ks "$KEYSTORE" --ks-key-alias "$KEY_ALIAS" --ks-pass env:SIGN_PASS --out OffScript.apk aligned.apk
 apksigner verify --verbose OffScript.apk
+zipalign -c -P 16 4 OffScript.apk

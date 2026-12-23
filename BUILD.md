@@ -39,7 +39,7 @@ Set LLVM_MINGW to the toolchain root for the copy step. The linker wrapper selec
 
 ## Android
 
-Use NDK r27c, SDK platform 35, Android build tools 35.0.0, JDK 21, Kotlin 2.0.21, CMake and Ninja. The build creates one signed APK containing native libraries for ARM64, ARMv7, x86 and x86_64. Set ANDROID_HOME, NDK, APIDIR, BUILDTOOLS and KOTLIN_HOME to their absolute directories. APIDIR must contain android.jar. Use a separate local keystore and set KEYSTORE to its absolute path, KEY_ALIAS to the signing alias and SIGN_PASS to its password. Do not commit credentials.
+Use NDK r27c, SDK platform 35, Android build tools 35.0.0, JDK 21, Kotlin 2.0.21, CMake and Ninja. The build creates one signed APK containing native libraries for ARM64, ARMv7, x86 and x86_64, with 16 KB ELF and APK alignment. Set ANDROID_HOME, NDK, APIDIR, BUILDTOOLS and KOTLIN_HOME to their absolute directories. APIDIR must contain android.jar. Use a separate local keystore and set KEYSTORE to its absolute path, KEY_ALIAS to the signing alias and SIGN_PASS to its password. Do not commit credentials.
 
 ```sh
 rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android

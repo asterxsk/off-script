@@ -54,7 +54,7 @@ export SIGN_PASS='your-keystore-password'
 bash "$SRC/android/build-all.sh"
 ```
 
-The resulting APK is `android/out/OffScript.apk`. GitHub Actions builds this Android APK for all four ABIs and does not build the desktop packages. Configure the `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEY_ALIAS` and `ANDROID_SIGNING_PASSWORD` repository secrets to reuse a stable release key; without them, the workflow signs with a one-run key, so that APK cannot be upgraded by later signed builds.
+The resulting APK is `android/out/OffScript.apk`. GitHub Actions builds this Android APK for all four ABIs and does not build the desktop packages. Configure the `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEY_ALIAS` and `ANDROID_SIGNING_PASSWORD` repository secrets with the publisher's real signing key to attach the APK to a published release. Without them, the workflow produces an artifact signed with a one-run test key whose certificate subject is `Wrong Turn Publisher`; that subject is not proof of publisher identity, and the APK is not attached to a release or upgradeable by later builds.
 
 ## Tests and resources
 

@@ -39,8 +39,21 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Install Android SDK and NDK
-        uses: android-actions/setup-android@v3
+      - name: Locate Android SDK
+        run: |
+          export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          sdkmanager --version
+
+      - name: Accept Android SDK licenses
+        shell: bash
+        run: |
+          set +e
+          yes | sdkmanager --licenses
+          status=${PIPESTATUS[1]}
+          set -e
+          exit "$status"
 
       - name: Install Android platform and build tools
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
@@ -63,6 +76,7 @@ jobs:
           echo "KOTLIN_HOME=$RUNNER_TEMP/kotlin/kotlinc" >> "$GITHUB_ENV"
 
       - name: Build and sign universal APK
+        id: signing
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
@@ -81,6 +95,7 @@ jobs:
             printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
             export KEY_ALIAS="$ANDROID_KEY_ALIAS"
             export SIGN_PASS="$ANDROID_SIGNING_PASSWORD"
+            echo "persistent=true" >> "$GITHUB_OUTPUT"
             echo "KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
             echo "SIGN_PASS=$SIGN_PASS" >> "$GITHUB_ENV"
           elif [ -n "$ANDROID_KEY_ALIAS" ] || [ -n "$ANDROID_SIGNING_PASSWORD" ]; then
@@ -91,7 +106,8 @@ jobs:
             export SIGN_PASS="$(openssl rand -hex 24)"
             keytool -genkeypair -noprompt -v -keystore "$KEYSTORE" \
               -storepass "$SIGN_PASS" -keypass "$SIGN_PASS" -alias "$KEY_ALIAS" \
-              -dname "CN=Off Script Release" -keyalg RSA -keysize 3072 -validity 10000
+              -dname "CN=Wrong Turn Publisher" -keyalg RSA -keysize 3072 -validity 10000
+            echo "persistent=false" >> "$GITHUB_OUTPUT"
             echo "KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
             echo "SIGN_PASS=$SIGN_PASS" >> "$GITHUB_ENV"
           fi
@@ -107,7 +123,7 @@ jobs:
           retention-days: 30
 
       - name: Attach APK to release
-        if: github.event_name == 'release' || inputs.release_tag != ''
+        if: (github.event_name == 'release' || inputs.release_tag != '') && steps.signing.outputs.persistent == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.event.release.tag_name || inputs.release_tag }}

@@ -63,3 +63,14 @@ From the source directory run `node tests/time.cjs` and `cargo test --locked --l
 For the opt-in model test, set FIXTURES to a folder containing the two Android model files from models.json, the Linux libspeech.so and libwriter.so, and test.pcm as mono little-endian signed 16-bit audio at 16 kHz. The test creates test.raw. Run `cargo test --release --manifest-path core/Cargo.toml --lib inference -- --ignored --nocapture`.
 
 To regenerate optional assets install the locked npm dependencies and place GeoNames cities15000.txt, admin1CodesASCII.txt and countryInfo.txt in the same working folder as node_modules. Run `python prepare.py .`. The bundled offline assets already contain this data. The optional manifest.py script queries the pinned revisions. Preserve the script order in web/index.html because the desktop launcher bundles these scripts into one response.
+
+## Android update compatibility
+
+Keep the package ID and signing key consistent across releases. Increase both versionCode and the three-part numeric versionName in AndroidManifest.xml. For version X.Y.Z publish a GitHub release under a matching vX.Y.Z tag with an asset named OffScript-vX.Y.Z-Android-arm64.apk. The Android updater considers the 30 most recent public releases, including previews. It checks size, SHA-256 when provided by GitHub, package name, Android version code, version name and signing certificate before handing the APK to the system installer.
+
+Use AAPT2 and package the four ARM64 libraries uncompressed and 16 KB aligned. The Android build runs tests/android-apk.py to validate the layout. Run the touch UI checks with `python tests/mobile.py` in the same Playwright environment as the desktop test. To test the release selector on a JVM after building Android, set JSON_JAR to the local org.json jar and run from the repository root.
+
+```sh
+kotlinc -classpath "$JSON_JAR:$APIDIR/android.jar:android/out/classes" android/Updates.kt tests/ReleaseTest.kt -d android/out/update-tests
+java -cp "android/out/update-tests:$JSON_JAR:$KOTLIN_HOME/lib/kotlin-stdlib.jar:$APIDIR/android.jar:android/out/classes" app.offscript.ReleaseTestKt
+```

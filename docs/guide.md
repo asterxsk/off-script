@@ -40,3 +40,13 @@ This iteration uses Kotlin with a local WebView, a JNI bridge, a Rust desktop la
 - Inference starts after Stop. This build does not run transcription concurrently with recording. The speech engine processes up to 30-second spans within two-minute read buffers. Reprocessing restarts a clip. Very long notes are summarized in batches and may repeat or miss cross-batch corrections. Transcript cleanup deliberately accepts punctuation and case edits only. Source matching blocks unsupported quotes but cannot guarantee correct interpretation or summary accuracy.
 - Large recordings and inference can exhaust memory. Keep the app open during inference and use short clips for the first trials. Stale concurrent windows, interrupted transfers, phone lifecycle, alarm recovery and hour-long meetings require further validation.
 - See the [validation record](../TESTS.md), [build instructions](../BUILD.md) and [third-party notices](../licenses/NOTICE.txt).
+
+## Moving notes
+
+In **Settings → Import and export**, choose **Export notes**. The Off Script JSON archive preserves note types, titles, text, plans, task completion, pins, locks and transcripts. Markdown is useful for reading in other apps. Individual notes also have **Export Markdown** in their menu. Exports skip untouched examples. Recordings, alarms, unaccepted proposals, models and settings stay on the original device. Choose a private location because exported files are unencrypted.
+
+Choose **Import notes** to open a UTF-8 text file, Markdown file or Off Script archive up to 8 MB. Confirm before adding the notes. Markdown and text become individual editable notes. For a collection, use the JSON archive. Existing note IDs are skipped, including notes edited since export. Importing never replaces existing notes.
+
+## Android updates
+
+Open **Settings → App updates** to check manually or turn off automatic checks. By default the Android app checks the public GitHub release list when opened or resumed, at most once per day automatically. This includes preview releases. GitHub receives the network request without note content. Save any work, finish recording and tap **Download and install**. Android may ask you to allow installs from Off Script. Return to the app and confirm the system installer prompt. You can revoke that permission later in Android settings.

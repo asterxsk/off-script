@@ -81,6 +81,7 @@ function toast(msg) {
   toastId = setTimeout(() => (t.textContent = ""), 4200);
 }
 function report(e) {
+  if (e.message === "Canceled") return;
   toast(e.message || String(e));
 }
 window.addEventListener("unhandledrejection", (e) => {
@@ -113,9 +114,21 @@ document.addEventListener("click", async (e) => {
 function hide() {
   document.body.append($("#toast"));
   modal.close();
+  document.body.classList.remove("sheet-open");
   modal.innerHTML = "";
   modal.onkeydown = null;
 }
+modal.addEventListener("click", (e) => {
+  if (e.target !== modal) return;
+  const box = modal.getBoundingClientRect();
+  if (
+    e.clientX < box.left ||
+    e.clientX > box.right ||
+    e.clientY < box.top ||
+    e.clientY > box.bottom
+  )
+    hide();
+});
 modal.addEventListener("cancel", (e) => {
   e.preventDefault();
   hide();
@@ -131,6 +144,7 @@ function dialog(title, body) {
     body +
     "</div>";
   if (!modal.open) modal.showModal();
+  document.body.classList.add("sheet-open");
   modal.scrollTop = 0;
 }
 function confirmAction(title, description, label, fn) {
@@ -285,6 +299,8 @@ function navigation() {
     icon("lock", 16) +
     "Stored on this device</small>";
   $("nav").innerHTML = note ? "" : linksHtml();
+  for (const link of document.querySelectorAll("nav .active, aside .active"))
+    link.setAttribute("aria-current", "page");
 }
 function go(s = "home") {
   if (recording) return toast("Stop recording to leave this note.");
@@ -370,7 +386,7 @@ function home() {
     ib("Search", "search", search) +
     '</div><div class="desktop bar"><h1>Notes</h1>' +
     add() +
-    '</div><div class="launch">' +
+    '</div><div id="update-offer"></div><div class="launch">' +
     capture("idea") +
     capture("meeting") +
     '</div><div class="mobile">' +
@@ -385,15 +401,10 @@ function home() {
         )
       : "") +
     '<div class="bar section"><h2>' +
-    (real.length
-      ? "Recent notes"
-      : examples.length
-        ? "Explore examples"
-        : "Recent notes") +
+    (real.length || !examples.length ? "Recent notes" : "Examples") +
     '</h2><button class="subtle" ' +
     click(filters) +
     ">" +
-    icon("sliders-horizontal", 16) +
     filter +
     icon("chevron-down", 15) +
     "</button></div>" +
@@ -411,6 +422,7 @@ function home() {
             : "Try a different filter.",
         )
       : "");
+  if (android) refreshUpdateUI();
 }
 const empty = (i, t, d) =>
   '<div class="empty">' +
@@ -571,7 +583,7 @@ function edit(n, focus = false) {
   navigation();
   editor();
   scrollTo(0, 0);
-  if (focus) $("#body").focus();
+  if (focus) $("#body").focus({ preventScroll: true });
 }
 function editor() {
   const n = note;
@@ -581,7 +593,7 @@ function editor() {
     '<div class="editor"><div class="bar">' +
     (rec
       ? '<b id="live">Recording</b>'
-      : btn("Notes", "arrow-left", () => go(), "subtle")) +
+      : ib("Back to notes", "arrow-left", () => go(), "subtle")) +
     '<div class="row">' +
     (rec
       ? ""
@@ -669,6 +681,22 @@ function editor() {
         body.style.height = body.scrollHeight + 6 + "px";
       };
     fit();
+    document.fonts.ready.then(() => {
+      if (body.isConnected) fit();
+    });
+    const resize = new ResizeObserver((entries) => {
+      const width = entries[0].contentRect.width;
+      if (!body.isConnected) {
+        resize.disconnect();
+        return;
+      }
+      if (width && width !== lastWidth) {
+        lastWidth = width;
+        fit();
+      }
+    });
+    let lastWidth = body.clientWidth;
+    resize.observe(body);
     body.oninput = () => {
       fit();
       n.body = body.value;
@@ -1083,6 +1111,7 @@ async function cacheAudio(id, blob) {
 }
 let starting = false;
 async function record(mode, n) {
+  if (installing) return toast("Wait for the update to finish downloading.");
   if (recording || starting) return;
   if (n && job[n.id])
     return toast("Finish processing before adding another recording.");
@@ -1447,18 +1476,305 @@ async function install(index, local) {
 }
 const cityName = (r) =>
   r?.city?.slice(0, 3).filter(Boolean).join(", ") || r?.zone || "Not set";
+// Only portable text fields cross the file boundary. Audio paths and alarms stay local.
+const noteFileLimit = 8 * 1024 * 1024;
+function portable(n) {
+  function text(s) {
+    if (typeof s !== "string") throw Error("Invalid note text.");
+    return s;
+  }
+  function date(t) {
+    if (!Number.isSafeInteger(t) || t < 0 || t > 8640000000000000)
+      throw Error("Invalid date.");
+    return t;
+  }
+  if (
+    !Object.hasOwn(modes, n.mode) ||
+    typeof n.mode !== "string" ||
+    typeof n.id !== "string" ||
+    !/^[a-z0-9-]{1,80}$/i.test(n.id)
+  )
+    throw Error("Invalid note.");
+  const raw = n.raw.map((r) => ({ text: text(r.text), ms: date(r.ms ?? 0) }));
+  const items = (rows) =>
+    rows.map((x) => ({
+      text: text(x.text),
+      done: x.done === true,
+      id:
+        Number.isInteger(x.id) && x.id >= 0 && x.id < raw.length ? x.id : null,
+    }));
+  const plan = {
+    summary: text(n.plan.summary ?? ""),
+    experiment: text(n.plan.experiment ?? ""),
+  };
+  for (const k of ["decisions", "questions", "later"])
+    plan[k] = items(n.plan[k] ?? []);
+  const clean = {};
+  raw.forEach((_, i) => {
+    if (n.clean[i]) clean[i] = text(n.clean[i]);
+  });
+  return {
+    id: n.id,
+    mode: n.mode,
+    title: text(n.title),
+    body: text(n.body),
+    created: date(n.created),
+    updated: date(n.updated),
+    pin: n.pin === true,
+    lock: n.lock === true,
+    raw,
+    clean,
+    plan,
+    tasks: items(n.tasks),
+  };
+}
+function exportNotes() {
+  const notes = db.notes.filter((n) => !n.example);
+  if (!notes.length) return toast("Create a note first. Examples are skipped.");
+  const write = async (json) => {
+    const content = json
+      ? JSON.stringify({
+          format: "off-script",
+          version: 1,
+          notes: notes.map(portable),
+        })
+      : notes.map(markdown).join("\n\n---\n\n");
+    if (json && new Blob([content]).size > noteFileLimit)
+      throw Error(
+        "This archive exceeds the 8 MB import limit. Export Markdown instead.",
+      );
+    await output(
+      "OffScript-" +
+        new Date().toISOString().slice(0, 10) +
+        (json ? ".json" : ".md"),
+      content,
+      json ? "application/json" : "text/markdown",
+    );
+    hide();
+    toast("Notes exported");
+  };
+  dialog(
+    "Export notes",
+    "<p>Save " +
+      notes.length +
+      (notes.length === 1 ? " note" : " notes") +
+      " with tasks and transcripts. Audio, reminders, examples and settings stay on this device.</p><small>Files are unencrypted. Choose a private folder.</small>" +
+      btn(
+        "Off Script archive (.json)",
+        "file-down",
+        () => write(true),
+        "primary",
+      ) +
+      btn("Markdown (.md)", "file-text", () => write(false), "secondary"),
+  );
+}
+async function readNoteFile() {
+  if (android) return api("readNotes");
+  const picker = document.createElement("input");
+  picker.type = "file";
+  picker.accept = ".txt,.md,.markdown,.json";
+  const file = await new Promise((resolve) => {
+    picker.onchange = () => resolve(picker.files[0]);
+    picker.oncancel = () => resolve();
+    picker.click();
+  });
+  if (!file) return;
+  if (file.size > noteFileLimit) throw Error("Choose a file up to 8 MB.");
+  return {
+    name: file.name,
+    text: new TextDecoder("utf-8", { fatal: true }).decode(
+      await file.arrayBuffer(),
+    ),
+  };
+}
+function parseNotes({ name, text }) {
+  text = text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
+  if (!text.trim() || text.includes("\0"))
+    throw Error("Choose a nonempty UTF-8 file.");
+  if (/\.json$/i.test(name)) {
+    try {
+      const f = JSON.parse(text);
+      if (
+        f.format !== "off-script" ||
+        f.version !== 1 ||
+        !Array.isArray(f.notes) ||
+        !f.notes.length
+      )
+        throw Error();
+      const seen = new Set(db.notes.map((n) => n.id));
+      const additions = [];
+      for (const row of f.notes) {
+        const data = portable(row);
+        if (!seen.has(data.id)) additions.push({ ...base(data.mode), ...data });
+        seen.add(data.id);
+      }
+      return additions;
+    } catch {
+      throw Error(
+        "This isn’t a valid Off Script archive. No notes were changed.",
+      );
+    }
+  }
+  if (!/\.(txt|md|markdown)$/i.test(name))
+    throw Error("Choose a .txt, .md or Off Script .json file.");
+  let title = name.replace(/\.[^.]+$/, "");
+  if (!/\.txt$/i.test(name) && /^# [^\n]+/.test(text)) {
+    title = text.split("\n")[0].slice(2).trim();
+    text = text.replace(/^# [^\n]+\n?\n?/, "");
+  }
+  return [base("note", title, text)];
+}
+async function importNotes() {
+  const file = await readNoteFile();
+  if (!file) return;
+  const additions = parseNotes(file);
+  if (!additions.length)
+    return toast("These notes are already on this device.");
+  confirmAction(
+    additions.length === 1
+      ? "Import note?"
+      : "Import " + additions.length + " notes?",
+    (additions.length === 1 ? nameOf(additions[0]).slice(0, 100) : file.name) +
+      "\nExisting notes stay unchanged. Matching archive IDs are skipped.",
+    "Import",
+    async () => {
+      db.notes = additions.concat(db.notes);
+      try {
+        await save();
+      } catch (e) {
+        db.notes = db.notes.filter((n) => !additions.includes(n));
+        throw e;
+      }
+      filter = "All notes";
+      go();
+      toast(
+        additions.length === 1
+          ? "Note imported"
+          : additions.length + " notes imported",
+      );
+    },
+  );
+}
+
+let appVersion = "",
+  release = null,
+  checking,
+  installing = false;
+const autoChecks = () => localStorage.getItem("autoUpdates") !== "off";
+function refreshUpdateUI() {
+  const msg = installing
+    ? "Downloading and verifying…"
+    : checking
+      ? "Checking GitHub…"
+      : release
+        ? "Version " + release.version + " available"
+        : "Installed version " + appVersion;
+  for (const el of document.querySelectorAll(".update-status"))
+    el.textContent = msg;
+  const offer = $("#update-offer");
+  if (offer)
+    offer.innerHTML = installing
+      ? '<p role="status" class="muted">Downloading and verifying the update…</p>'
+      : release
+        ? btn(
+            "Update available · " + release.version,
+            "download",
+            updatePrompt,
+            "secondary wide",
+          )
+        : "";
+}
+async function checkRelease(manual = false) {
+  if (installing) return toast("An update is downloading.");
+  if (
+    !manual &&
+    (!autoChecks() ||
+      now() - Number(localStorage.getItem("lastCheck")) < 86400000)
+  )
+    return;
+  try {
+    if (!checking) localStorage.setItem("lastCheck", String(now()));
+    checking ??= api("checkUpdate");
+    refreshUpdateUI();
+    const r = await checking;
+    release = r.version ? r : null;
+    if (release) localStorage.setItem("availableVersion", release.version);
+    else localStorage.removeItem("availableVersion");
+    if (manual && !note && !modal.open) {
+      if (release) updatePrompt();
+      else toast("Off Script is up to date");
+    }
+  } catch (e) {
+    if (manual) toast("Couldn’t check GitHub. " + e.message);
+  } finally {
+    checking = null;
+    refreshUpdateUI();
+  }
+}
+function updatePrompt() {
+  if (installing) return toast("An update is downloading.");
+  if (!release) return;
+  const version = release.version;
+  if (!release.size) return checkRelease(true);
+  confirmAction(
+    "Update Off Script?",
+    "Download version " +
+      version +
+      " (" +
+      (release.size / 1048576).toFixed(1) +
+      " MB) from GitHub. Android may ask you to allow installs from Off Script. You’ll confirm before installation.",
+    "Download and install",
+    async () => {
+      if (
+        recording ||
+        Object.keys(job).length ||
+        Object.values(downloading).some(Boolean)
+      )
+        return toast("Finish recording or processing first.");
+      installing = true;
+      refreshUpdateUI();
+      try {
+        await saving;
+        await api("installUpdate", { version });
+      } finally {
+        installing = false;
+        refreshUpdateUI();
+      }
+    },
+  );
+}
+
 function settings() {
-  const row = (i, t, desc, fn) =>
+  const toggle = (title, desc, checked, change) =>
+    '<div class="entry"><button role="switch" aria-label="' +
+    esc(title) +
+    '" aria-checked="' +
+    checked +
+    '" ' +
+    click(async (el) => {
+      const value = el.getAttribute("aria-checked") !== "true";
+      await change(value);
+      el.setAttribute("aria-checked", String(value));
+    }) +
+    '><span class="fill"><span class="title">' +
+    esc(title) +
+    '</span><span class="snippet">' +
+    esc(desc) +
+    '</span></span><span class="switch" aria-hidden="true"></span></button></div>';
+
+  const row = (i, t, desc, fn, status = false) =>
     '<div class="entry"><button ' +
     click(fn) +
     '><span class="tile" style="background:var(--nav)">' +
     icon(i) +
     '</span><span class="fill"><span class="title">' +
     t +
-    '</span><span class="snippet">' +
+    '</span><span class="snippet' +
+    (status ? " update-status" : "") +
+    '">' +
     esc(desc) +
     "</span></span>" +
-    icon("chevron-right", 16) +
+    icon(status ? "refresh-cw" : "chevron-right", 16) +
     "</button></div>";
   main.innerHTML =
     '<div class="settings"><h1>Settings</h1><h3>Appearance</h3><div role="group" aria-label="Appearance" class="appearance">' +
@@ -1498,17 +1814,32 @@ function settings() {
         " of 2 installed · Transcription and writing",
       setup,
     ) +
-    row(
-      "headphones",
+    toggle(
       "Keep audio after transcription",
-      db.retain
-        ? "On · Audio stays here for playback"
-        : "Off · Remove audio once the transcript is saved",
-      () => {
-        db.retain = !db.retain;
-        save();
-        settings();
+      "Save recordings for playback",
+      db.retain,
+      async (value) => {
+        db.retain = value;
+        try {
+          await save();
+        } catch (e) {
+          db.retain = !value;
+          throw e;
+        }
       },
+    ) +
+    '</div><h3>Import and export</h3><div class="collection">' +
+    row(
+      "folder-open",
+      "Import notes",
+      "Text, Markdown or Off Script archive",
+      importNotes,
+    ) +
+    row(
+      "file-down",
+      "Export notes",
+      "Save all notes as JSON or Markdown",
+      exportNotes,
     ) +
     '</div><h3>Reminders</h3><div class="collection">' +
     row("map-pin", "City and meal times", cityName(db.routine), () =>
@@ -1532,9 +1863,30 @@ function settings() {
             "</p>",
         ),
     ) +
-    '</div><h3>Privacy</h3><div class="panel stack"><b class="row">' +
+    "</div>" +
+    (android
+      ? '<h3>App updates</h3><div class="collection">' +
+        toggle(
+          "Check automatically",
+          "Check GitHub daily, including previews",
+          autoChecks(),
+          (value) => {
+            localStorage.setItem("autoUpdates", value ? "on" : "off");
+            if (value) checkRelease();
+          },
+        ) +
+        row(
+          "refresh-cw",
+          "Check for updates",
+          "",
+          () => (release ? updatePrompt() : checkRelease(true)),
+          true,
+        ) +
+        "</div>"
+      : "") +
+    '<h3>Privacy</h3><div class="panel stack"><b class="row">' +
     icon("lock") +
-    'On this device</b><p>Notes and recordings stay here. The app only downloads models when you ask. Calendar handoffs include the fields you approve.</p><p class="subtle">Offline city data from GeoNames · CC BY 4.0. No location access needed.</p></div>' +
+    'On this device</b><p>Your notes and audio stay local unless you share them. Update checks send no notes to GitHub. Models download only on request.</p><p class="subtle">Offline city data from GeoNames · CC BY 4.0. No location access needed.</p></div>' +
     (db.notes.some((n) => n.example)
       ? btn(
           "Remove example notes",
@@ -1576,6 +1928,7 @@ function settings() {
         )
       : "") +
     "</div>";
+  if (android) refreshUpdateUI();
 }
 function citySettings() {
   let r = db.routine;
@@ -2249,7 +2602,10 @@ function goBack() {
     hide();
     return true;
   }
-  if (recording) return true;
+  if (recording) {
+    toast("Stop recording to leave this note.");
+    return true;
+  }
   if (note || screen !== "home") {
     go();
     return true;
@@ -2305,7 +2661,29 @@ async function initialize() {
         return;
       }
     }
+    appVersion = await api("version");
+    if (localStorage.getItem("installedVersion") !== appVersion) {
+      localStorage.removeItem("availableVersion");
+      localStorage.removeItem("lastCheck");
+      localStorage.setItem("installedVersion", appVersion);
+    }
+    const cached = localStorage.getItem("availableVersion");
+    if (autoChecks() && cached && cached !== appVersion) {
+      release = { version: cached };
+      refreshUpdateUI();
+    }
     route(await api("launch"));
+    checkRelease();
+    document.addEventListener("visibilitychange", () => {
+      if (
+        !document.hidden &&
+        !recording &&
+        !checking &&
+        !installing &&
+        !release
+      )
+        checkRelease();
+    });
   } else route(initial);
   let notified = new Set();
   setInterval(() => {

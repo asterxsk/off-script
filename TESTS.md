@@ -12,3 +12,10 @@
 ## Still open
 
 Physical Android microphone capture, heat, memory, exact/approximate notification behavior, restart recovery and editor handoff need device trials. Windows requires a native launch and notification trial. Linux real microphone, calendar and desktop notification delivery need a graphical session. The two 30-minute benchmark protocols, phone performance, power and memory measurements, multilingual human transcripts, blind writing comparisons, alternative models, independent review, optional provider account flows and macOS coverage are outstanding.
+
+## Android 0.0.3
+
+- Verified an in-place update from the 0.0.2 ARM64 package on an Android 15 emulator. Both installs had the same app ID and original install time.
+- The software emulator's System UI repeatedly stalled and its WebView 124 renderer exited during launch. The follow-up build installed successfully and offers a native Reopen dialog if the renderer exits. The status bar layout and recovery need confirmation on a phone.
+- Mobile Chromium tests exercise touch interactions, switch persistence, Back, update prompts, archive round trips, duplicate imports and invalid files using a simulated Android bridge at widths from 320 to 740 CSS pixels.
+- The JVM tests cover GitHub previews, missing APKs, older versions and foreign release URLs. A newer signed release is needed to test the complete live update flow.

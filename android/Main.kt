@@ -2,6 +2,10 @@ package app.offscript
 import android.app.*
 import android.content.res.Configuration
 import android.view.View
+import android.view.WindowInsets
+import android.view.WindowInsetsController
+import android.widget.FrameLayout
+import android.provider.OpenableColumns
 import android.content.*
 import android.content.pm.PackageManager
 import android.media.*
@@ -92,24 +96,63 @@ class Main:Activity(){
  companion object{init{System.loadLibrary("offscript")}}
  external fun engine(root:String,bin:String,q:String):String
  lateinit var web:WebView
+ private var rendererLost=false
  val pool=Executors.newFixedThreadPool(4)
  val pending=mutableMapOf<Int,Int>()
+ private lateinit var frame:FrameLayout
+ private val updates by lazy { Updates(this) }
  var export=""
  var modelIndex=0
  val origin="https://offscript.invalid/"
- fun native(q:JSONObject)=JSONObject(engine(filesDir.path,applicationInfo.nativeLibraryDir,q.toString()))
- fun respond(n:Int,obj:JSONObject){runOnUiThread{if(!isDestroyed)web.evaluateJavascript("window.receive($n,"+obj.toString()+")",null)}}
+ // The Rust engine opens the speech and writing libraries with dlopen.
+ // This single-ABI APK stores them in place instead of extracting them at install time.
+ private val engineDir by lazy { applicationInfo.sourceDir + "!/lib/arm64-v8a" }
+ fun native(q:JSONObject)=JSONObject(engine(filesDir.path,engineDir,q.toString()))
+ fun respond(n:Int,obj:JSONObject){runOnUiThread{if(!isDestroyed&&!rendererLost)web.evaluateJavascript("window.receive($n,"+obj.toString()+")",null)}}
  fun ok(n:Int,v:Any)=respond(n,JSONObject().put("value",v))
  fun fail(n:Int,s:String)=respond(n,JSONObject().put("error",s))
  fun launchAction(i:Intent)=when(i.action){"app.offscript.QUICK"->"quick";"open"->i.getStringExtra("id")?:"";else->""}
- override fun onNewIntent(i:Intent){super.onNewIntent(i);web.evaluateJavascript("window.route && route("+JSONObject.quote(launchAction(i))+")",null)}
+ override fun onNewIntent(i:Intent){super.onNewIntent(i);if(rendererLost){setIntent(i);recreate();return};web.evaluateJavascript("window.route && route("+JSONObject.quote(launchAction(i))+")",null)}
  override fun onCreate(b:Bundle?){
   super.onCreate(b)
   web=WebView(this)
+  frame=FrameLayout(this)
+  frame.addView(web)
+  if(Build.VERSION.SDK_INT>=30){
+   window.setDecorFitsSystemWindows(false)
+   frame.setOnApplyWindowInsetsListener { v,w ->
+    val safe=w.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime())
+    v.setPadding(safe.left,safe.top,safe.right,safe.bottom)
+    WindowInsets.CONSUMED
+   }
+  }
+  setContentView(frame)
   applyBars(appearanceMode())
-  web.setOnApplyWindowInsetsListener{v,w->v.setPadding(w.systemWindowInsetLeft,w.systemWindowInsetTop,w.systemWindowInsetRight,w.systemWindowInsetBottom);w}
+  frame.requestApplyInsets()
+  if(Build.VERSION.SDK_INT>=33){
+   onBackInvokedDispatcher.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT){navigateBack()}
+  }
   web.settings.apply{javaScriptEnabled=true;domStorageEnabled=true;allowFileAccess=false;allowContentAccess=false;mediaPlaybackRequiresUserGesture=false}
   web.webViewClient=object:WebViewClient(){
+   override fun onRenderProcessGone(v:WebView,detail:RenderProcessGoneDetail):Boolean {
+    rendererLost=true
+    frame.removeView(v)
+    v.destroy()
+    if(!isFinishing&&!isDestroyed){
+     // Do not enter a restart loop if a faulty system WebView keeps crashing.
+     val message=if(detail.didCrash()) "Android WebView stopped unexpectedly." else "Android closed the notes view to free memory."
+     AlertDialog.Builder(this@Main)
+      .setTitle("Reopen Off Script?")
+      .setMessage("$message Reopen to load your last saved notes. If this repeats, update Android System WebView.")
+      .setPositiveButton("Reopen"){_,_->
+       setIntent(Intent(this@Main,Main::class.java))
+       recreate()
+      }
+      .setNegativeButton("Close"){_,_->finish()}
+      .setCancelable(false).show()
+    }
+    return true
+   }
    override fun shouldOverrideUrlLoading(v:WebView,r:WebResourceRequest)=true
    override fun shouldInterceptRequest(v:WebView,r:WebResourceRequest):WebResourceResponse{
     val path=r.url.toString().removePrefix(origin)
@@ -121,10 +164,18 @@ class Main:Activity(){
    }
   }
   web.addJavascriptInterface(Bridge(),"Droid")
-  setContentView(web)
   web.loadUrl(origin+"index.html")
  }
- override fun onBackPressed(){web.evaluateJavascript("window.goBack && goBack()"){if(it!="true")moveTaskToBack(true)}}
+ override fun onDestroy(){
+  pool.shutdown()
+  if(!rendererLost){
+   frame.removeView(web)
+   web.destroy()
+  }
+  super.onDestroy()
+ }
+ override fun onBackPressed()=navigateBack()
+ private fun navigateBack(){if(rendererLost){finish();return};web.evaluateJavascript("window.goBack && goBack()"){if(it!="true")moveTaskToBack(true)}}
  fun permit(n:Int,code:Int,perm:String){
   if(checkSelfPermission(perm)==PackageManager.PERMISSION_GRANTED){ok(n,true);return}
   runOnUiThread{pending[code]=n;requestPermissions(arrayOf(perm),code)}
@@ -138,6 +189,7 @@ class Main:Activity(){
   return Pair(File(filesDir,spec.getString("name").substringBeforeLast('.')+".part"),spec)
  }
  override fun onActivityResult(code:Int,status:Int,data:Intent?){
+  if(code==Updates.PERMISSION){updates.resumeInstall();return}
   val n=pending.remove(code)?:return
   val uri=data?.data
   if(status!=RESULT_OK||uri==null){fail(n,"Canceled");return}
@@ -147,6 +199,13 @@ class Main:Activity(){
      val file=partial(modelIndex).first
      contentResolver.openInputStream(uri)!!.use{src->file.outputStream().use{src.copyTo(it,262144)}}
      respond(n,native(JSONObject().put("cmd","verify").put("index",modelIndex)))
+    }else if(code==6){
+     val name=contentResolver.query(uri,arrayOf(OpenableColumns.DISPLAY_NAME),null,null,null)?.use{
+      if(it.moveToFirst())it.getString(0) else null
+     }?:"Imported note"
+     val bytes=contentResolver.openInputStream(uri)!!.use{readLimited(it,8*1024*1024)}
+     val text=bytes.decodeToString(throwOnInvalidSequence=true)
+     ok(n,JSONObject().put("name",name).put("text",text))
     }else{contentResolver.openOutputStream(uri)!!.use{it.write(export.toByteArray())};ok(n,true)}
    }catch(e:Exception){fail(n,e.message?:"File error")}
   }
@@ -157,7 +216,16 @@ class Main:Activity(){
  private fun applyBars(mode:String){
   val dark=mode=="dark" || (mode=="system" && night())
   val color=if(dark) 0xff161618.toInt() else 0xfffcfbf8.toInt()
-  web.setBackgroundColor(color)
+  frame.setBackgroundColor(color)
+  if(!rendererLost)web.setBackgroundColor(color)
+  if(Build.VERSION.SDK_INT>=30){
+   val mask=WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+   window.insetsController?.setSystemBarsAppearance(if(dark) 0 else mask,mask)
+   window.statusBarColor=android.graphics.Color.TRANSPARENT
+   window.navigationBarColor=android.graphics.Color.TRANSPARENT
+   window.isNavigationBarContrastEnforced=false
+   return
+  }
   window.statusBarColor=color
   window.navigationBarColor=color
   val flags=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
@@ -167,7 +235,7 @@ class Main:Activity(){
  override fun onConfigurationChanged(newConfig:Configuration){
   super.onConfigurationChanged(newConfig)
   applyBars(appearanceMode())
-  web.evaluateJavascript("if(typeof appearance !== 'undefined') appearance.render()",null)
+  if(!rendererLost)web.evaluateJavascript("if(typeof appearance !== 'undefined') appearance.render()",null)
  }
  inner class Bridge{
   @JavascriptInterface fun appearance():String=appearanceMode()
@@ -206,11 +274,18 @@ class Main:Activity(){
        val event=Intent(Intent.ACTION_INSERT).setData(CalendarContract.Events.CONTENT_URI).putExtra(CalendarContract.Events.TITLE,a.getString("title")).putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME,a.getLong("at")).putExtra(CalendarContract.EXTRA_EVENT_END_TIME,a.getLong("at")+60000L*a.getInt("duration")).putExtra(CalendarContract.Events.DESCRIPTION,a.optString("description"))
        runOnUiThread{try{startActivity(event);ok(n,true)}catch(_:Exception){fail(n,"No calendar app found. Save an .ics instead.")}}
       }
-      "import","export"->{
-       val code=if(cmd=="import")4 else 5
-       val action=if(code==4)Intent.ACTION_OPEN_DOCUMENT else Intent.ACTION_CREATE_DOCUMENT
+      "version"->ok(n,updates.version)
+      "checkUpdate"->ok(n,updates.check())
+      "installUpdate"->{
+       updates.download(q.getString("version"))
+       runOnUiThread{updates.install(n)}
+      }
+      "import","export","readNotes"->{
+       val code=when(cmd){"import"->4;"readNotes"->6;else->5}
+       val action=if(code==5)Intent.ACTION_CREATE_DOCUMENT else Intent.ACTION_OPEN_DOCUMENT
        modelIndex=index;export=q.optString("text")
-       val pick=Intent(action).addCategory(Intent.CATEGORY_OPENABLE).setType(if(code==4)"*/*" else q.optString("mime","text/plain"))
+       val pick=Intent(action).addCategory(Intent.CATEGORY_OPENABLE).setType(if(code!=5)"*/*" else q.optString("mime","text/plain"))
+       if(code==6)pick.putExtra(Intent.EXTRA_MIME_TYPES,arrayOf("text/*","application/json","application/octet-stream"))
        if(code==5)pick.putExtra(Intent.EXTRA_TITLE,q.optString("name"))
        runOnUiThread{pending[code]=n;try{startActivityForResult(pick,code)}catch(_:Exception){fail(n,"No file picker found")}}
       }

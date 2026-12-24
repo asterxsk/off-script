@@ -25,6 +25,7 @@
 }
 * {
   box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
 }
 body {
   margin: 0;
@@ -44,6 +45,9 @@ select {
   color: inherit;
 }
 button {
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
   background: none;
   border: 0;
   cursor: pointer;
@@ -60,11 +64,14 @@ button {
     background 0.16s,
     transform 0.16s;
 }
-button:hover {
-  background: var(--hover);
+@media (hover: hover) and (pointer: fine) {
+  button:hover {
+    background: var(--hover);
+  }
 }
 button:active {
-  transform: scale(0.98);
+  opacity: 0.76;
+  transform: scale(0.985);
 }
 button:disabled {
   opacity: 0.45;
@@ -248,8 +255,10 @@ b {
   padding: 12px 20px;
   min-height: 46px;
 }
-.primary:hover {
-  background: #383935;
+@media (hover: hover) and (pointer: fine) {
+  .primary:hover {
+    background: #383935;
+  }
 }
 .secondary {
   border: 1px solid var(--line);
@@ -290,19 +299,20 @@ b {
   color: #23231f;
   box-shadow: inset 0 0 0 1px #28231a06;
 }
-.capture:hover {
-  transform: translateY(-3px);
-  filter: saturate(1.13);
+@media (hover: hover) and (pointer: fine) {
+  .capture:hover {
+    transform: translateY(-3px);
+    filter: saturate(1.13);
+  }
 }
 .capture:active {
-  transform: scale(0.98);
+  opacity: 0.76;
+  transform: scale(0.985);
 }
-.idea,
-.idea:hover {
+.idea {
   background: var(--yellow);
 }
-.meeting,
-.meeting:hover {
+.meeting {
   background: var(--lilac);
 }
 .note {
@@ -352,9 +362,11 @@ b {
 .entry > button:first-child:hover {
   background: transparent;
 }
-.entry:hover .title {
-  text-decoration: underline;
-  text-underline-offset: 4px;
+@media (hover: hover) and (pointer: fine) {
+  .entry:hover .title {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
 }
 .tile {
   height: 45px;
@@ -431,7 +443,7 @@ dialog .stack > button:not(.primary, .secondary) {
   justify-content: flex-start;
 }
 dialog:has(#query) {
-  min-height: 330px;
+  min-height: min(330px, 82dvh);
 }
 dialog .entry > button:first-child {
   padding: 13px 0;
@@ -910,8 +922,10 @@ dialog button {
 [data-theme="dark"] .active {
   background: var(--hover);
 }
-[data-theme="dark"] .primary:hover {
-  background: #e0ded8;
+@media (hover: hover) and (pointer: fine) {
+  [data-theme="dark"] .primary:hover {
+    background: #e0ded8;
+  }
 }
 [data-theme="dark"] .danger {
   color: #ff9d90;
@@ -959,4 +973,338 @@ dialog button {
 }
 [data-theme="dark"] dialog::backdrop {
   background: #0009;
+}
+
+body.sheet-open {
+  overflow: hidden;
+}
+dialog {
+  overscroll-behavior: contain;
+}
+.settings .snippet,
+.settings .title {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.settings .entry > button {
+  min-height: 68px;
+  padding-block: 14px;
+}
+.settings .entry > button[role="switch"] {
+  cursor: pointer;
+}
+.switch {
+  width: 46px;
+  height: 28px;
+  border-radius: 18px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding: 4px;
+  background: var(--line);
+  box-shadow: inset 0 0 0 1px #8886;
+  transition: background 0.15s;
+}
+.switch::after {
+  content: "";
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--soft);
+  transition: transform 0.15s;
+}
+[aria-checked="true"] .switch {
+  background: var(--ink);
+}
+[aria-checked="true"] .switch::after {
+  transform: translateX(18px);
+  background: var(--page);
+}
+#update-offer:not(:empty) {
+  margin-top: 12px;
+}
+@media (pointer: coarse) {
+  button,
+  .sm,
+  .tab,
+  .primary {
+    min-height: 48px;
+  }
+  .icon,
+  .entry .icon {
+    min-width: 48px;
+  }
+  .entry .icon {
+    margin-right: -8px;
+  }
+  input:focus-visible:not([type="checkbox"]),
+  textarea:focus-visible,
+  select:focus-visible {
+    outline: none;
+    border-color: var(--soft);
+  }
+  .editor input:focus-visible,
+  .editor textarea:focus-visible {
+    caret-color: var(--ink);
+  }
+  .editor .bar .row {
+    gap: 2px;
+  }
+  .editor .bar .icon:first-child {
+    margin-left: -8px;
+  }
+  .editor .bar .secondary,
+  .editor .wrap .secondary,
+  #plan .sm.secondary {
+    background: transparent;
+    border-color: transparent;
+  }
+  dialog .stack > button:not(.primary, .secondary) {
+    gap: 14px;
+    padding: 10px 4px;
+  }
+  dialog > .stack {
+    gap: 6px;
+  }
+  dialog .stack > p,
+  dialog .stack > label {
+    margin-block: 5px;
+  }
+}
+@media (max-width: 790px) {
+  html {
+    overscroll-behavior-y: none;
+  }
+  main {
+    padding: 12px 18px 100px;
+  }
+  .brand {
+    font-size: 27px;
+    gap: 9px;
+    letter-spacing: -1.15px;
+  }
+  .brand img {
+    width: 32px;
+    height: 32px;
+  }
+  .mobile.bar .icon {
+    margin-right: -8px;
+  }
+  .launch {
+    margin: 16px 0 12px;
+    gap: 12px;
+  }
+  .capture {
+    padding: 14px;
+    min-height: clamp(122px, 35vw, 158px);
+    border-radius: 20px;
+  }
+  .capture b {
+    font-size: 18px;
+    letter-spacing: -0.55px;
+  }
+  .art {
+    width: 64%;
+    right: -3%;
+    bottom: 14%;
+  }
+  .round {
+    width: 34px;
+    height: 34px;
+  }
+  .section {
+    margin: 20px 0 0;
+  }
+  .section h2,
+  h2.section {
+    font:
+      630 19px/1.3 DM,
+      sans-serif;
+    letter-spacing: -0.6px;
+    padding: 0;
+  }
+  .section button.subtle {
+    padding-inline: 8px;
+    gap: 5px;
+    margin-right: -6px;
+  }
+  main > .collection {
+    border: 0;
+    box-shadow: none;
+    padding: 0;
+    background: none;
+    border-radius: 0;
+  }
+  main > .collection .entry > button:first-child {
+    padding-block: 15px;
+    gap: 12px;
+  }
+  main > .collection .tile {
+    width: 36px;
+    height: 36px;
+    border-radius: 12px;
+  }
+  main > .collection .tile svg {
+    width: 19px;
+  }
+  .title {
+    font-size: 16px;
+    font-weight: 600;
+  }
+  .snippet {
+    font-size: 13.5px;
+    margin-top: 2px;
+  }
+  nav {
+    padding: 5px 8px 6px;
+  }
+  nav button {
+    font-size: 12px;
+    padding: 6px 10px;
+    gap: 4px;
+    min-width: 82px;
+  }
+  nav .active,
+  [data-theme="dark"] nav .active {
+    background: none;
+    color: var(--ink);
+    font-weight: 700;
+  }
+  nav button svg {
+    box-sizing: content-box;
+    padding: 4px 17px;
+    border-radius: 20px;
+  }
+  nav .active svg {
+    background: var(--hover);
+    stroke-width: 2.2;
+  }
+  .settings h1,
+  main > .bar.section:first-child h1 {
+    font-size: 34px;
+    letter-spacing: -1.2px;
+    margin: 0;
+  }
+  main > .bar.section:first-child {
+    margin-top: 0;
+  }
+  .settings h3 {
+    font-size: 14px;
+    margin: 24px 0 8px;
+    color: var(--soft);
+    font-weight: 600;
+    letter-spacing: -0.1px;
+  }
+  .settings .collection {
+    border-radius: 17px;
+    padding-inline: 15px;
+    box-shadow: none;
+  }
+  .settings .title {
+    font-weight: 550;
+    font-size: 15px;
+  }
+  .settings .snippet {
+    font-size: 13px;
+    line-height: 1.35;
+  }
+  .settings .entry button > svg:last-child {
+    color: var(--soft);
+  }
+  .settings .panel {
+    font-size: 14px;
+  }
+  .editor > .bar:first-child {
+    position: sticky;
+    top: 0;
+    background: var(--page);
+    padding: 6px 0;
+    z-index: 2;
+    margin: -6px 0 12px;
+  }
+  .editor .bar .primary.sm {
+    padding-inline: 15px;
+    font-size: 14px;
+    background: none;
+    color: var(--ink);
+    font-weight: 700;
+    padding-right: 4px;
+  }
+  .editor input#title {
+    font-size: 30px;
+    letter-spacing: -1.1px;
+    padding-top: 4px;
+  }
+  .editor > .wrap {
+    gap: 6px;
+  }
+  .editor > .wrap button {
+    padding-inline: 0;
+    margin-right: 6px;
+  }
+  .editor .tabs {
+    width: 100%;
+    background: none;
+    border-radius: 0;
+    gap: 20px;
+    border-bottom: 1px solid var(--line);
+    padding: 0;
+    margin: 8px 0 14px;
+  }
+  .tabs .tab {
+    padding: 0 2px;
+    min-height: 48px;
+    border-radius: 0;
+    color: var(--soft);
+    font-size: 15px;
+  }
+  .tabs .tab.active,
+  [data-theme="dark"] .tabs .tab.active {
+    background: none;
+    color: var(--ink);
+    box-shadow: inset 0 -2px var(--ink);
+  }
+  textarea#body {
+    font-size: 16px;
+    line-height: 1.6;
+    margin: 8px 0;
+    scroll-margin-top: 76px;
+  }
+  #page,
+  #suggest,
+  input,
+  textarea {
+    scroll-margin-top: 70px;
+  }
+  #toast {
+    bottom: 86px;
+  }
+  dialog #toast {
+    bottom: 20px;
+  }
+}
+@media (max-width: 355px) {
+  main {
+    padding-inline: 14px;
+  }
+  .capture {
+    padding: 12px;
+    min-height: 116px;
+  }
+  .capture b {
+    font-size: 16px;
+  }
+  .round {
+    width: 30px;
+    height: 30px;
+  }
+  .editor > .wrap {
+    gap: 4px;
+  }
+  .editor input#title {
+    font-size: 26px;
+  }
+  .settings .collection {
+    padding-inline: 12px;
+  }
 }

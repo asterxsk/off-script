@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Android 0.0.3 reserves space for system bars and the keyboard, improves touch feedback, and simplifies notes and settings.
+- Import text, Markdown and Off Script JSON archives. Export notes as Markdown or JSON.
+- Check GitHub releases automatically or manually and confirm verified Android updates.
+
 - Added phone and PC screenshot galleries, linked README badges, contributor resources and automated checks.
 - Added the MIT license for Off Script code and updated the packaging instructions.
 

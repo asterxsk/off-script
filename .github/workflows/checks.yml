@@ -1,0 +1,36 @@
+name: Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Rust, reminders and desktop UI
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Check formatting and shell syntax
+        run: |
+          cargo fmt --manifest-path core/Cargo.toml -- --check
+          for script in native/*.sh android/*.sh; do bash -n "$script"; done
+      - name: Test reminder parsing and core logic
+        run: |
+          node tests/time.cjs
+          cargo test --locked --lib --manifest-path core/Cargo.toml
+      - name: Build the desktop launcher
+        run: cargo build --locked --release --bin offscript --manifest-path core/Cargo.toml
+      - name: Run desktop flows with a simulated microphone
+        run: |
+          python3 -m venv .venv
+          .venv/bin/python -m pip install -r tests/requirements.txt
+          .venv/bin/python -m playwright install chromium --only-shell
+          .venv/bin/python tests/ui.py

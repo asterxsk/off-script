@@ -2,7 +2,7 @@
 
 Use a Linux x86-64 build host with Rust 1.90, CMake, Ninja, GCC/G++, curl, tar, sha256sum and Python 3. Prebuilt offline assets and pinned model metadata are in the source. No model weights or private signing material are in this archive.
 
-Run these commands from the extracted offscript directory. Native build folders are siblings of the source tree. For Windows or Android use the cross-compilation notes below after fetching dependencies.
+Run these commands from the repository root. Native build folders are siblings of the source tree. For Windows or Android use the cross-compilation notes below after fetching dependencies.
 
 ```sh
 export SRC="$PWD"
@@ -14,7 +14,7 @@ bash "$SRC/native/build.sh" linux writer
 cargo build --release --locked --bin offscript --manifest-path "$SRC/core/Cargo.toml"
 mkdir linux-app
 cp "$SRC/core/target/release/offscript" linux-speech/libspeech.so linux-writer/libwriter.so linux-app/
-cp -r "$SRC/licenses" "$SRC/models.json" linux-app/
+cp -r "$SRC/LICENSE" "$SRC/licenses" "$SRC/models.json" linux-app/
 ```
 
 The fetch script checks the source archive hashes, sets the two CrispASR submodule paths and adjusts two upstream include paths for the embedded build. The writer and speech backends use separate shared libraries to isolate their ggml dependencies. The native build uses three jobs by default. Override JOBS as appropriate.
@@ -32,7 +32,7 @@ cargo build --release --locked --bin offscript --target x86_64-pc-windows-gnu --
 mkdir windows-app
 cp "$SRC/core/target/x86_64-pc-windows-gnu/release/offscript.exe" windows-app/OffScript.exe
 cp windows-speech/speech.dll windows-writer/writer.dll "$LLVM_MINGW/x86_64-w64-mingw32/bin/libunwind.dll" windows-app/
-cp -r "$SRC/licenses" "$SRC/models.json" windows-app/
+cp -r "$SRC/LICENSE" "$SRC/licenses" "$SRC/models.json" windows-app/
 ```
 
 Set LLVM_MINGW to the toolchain root for the copy step. The linker wrapper selects the LLVM unwind runtime.
@@ -58,7 +58,7 @@ bash build.sh
 
 ## Tests and resources
 
-From the source directory run `node tests/time.cjs` and `cargo test --locked --lib --manifest-path core/Cargo.toml`. The optional `python tests/ui.py` needs Python Playwright, CHROME set to a Chromium executable, an available loopback port 39764 and a Linux release launcher built under core/target/release. The test uses a temporary profile and a simulated microphone.
+From the source directory run `node tests/time.cjs` and `cargo test --locked --lib --manifest-path core/Cargo.toml`. The optional `python tests/ui.py` needs [Playwright and Chromium](CONTRIBUTING.md#run-the-desktop-ui-smoke-test), an available loopback port 39764 and a Linux release launcher built under core/target/release. The test uses a temporary profile and a simulated microphone.
 
 For the opt-in model test, set FIXTURES to a folder containing the two Android model files from models.json, the Linux libspeech.so and libwriter.so, and test.pcm as mono little-endian signed 16-bit audio at 16 kHz. The test creates test.raw. Run `cargo test --release --manifest-path core/Cargo.toml --lib inference -- --ignored --nocapture`.
 

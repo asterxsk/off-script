@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="94" height="30" viewBox="0 0 94 30" role="img" aria-label="User guide">
+  <title>User guide</title>
+  <rect width="94" height="30" rx="15" fill="#BBDAC4"/>
+  <g transform="translate(10 8) scale(.583333)" fill="none" stroke="#19191D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 5v16" />
+    <path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z" />
+  </g>
+  <text x="56.5" y="19" text-anchor="middle" fill="#19191D" font-family="Arial, Helvetica, sans-serif" font-size="11.5" font-weight="bold">User guide</text>
+</svg>

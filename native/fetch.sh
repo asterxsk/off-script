@@ -1,5 +1,5 @@
 #!/bin/bash
-# Run in an empty build folder. Fetch the source snapshots used by 0.1.0.
+# Run in an empty build folder. Fetch the source snapshots used by 0.0.1.
 set -euo pipefail
 unpack(){
     if [ -e "$2" ]; then echo "Refusing to overwrite $2" >&2; exit 1; fi

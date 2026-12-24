@@ -1,0 +1,23 @@
+name: Feature request
+description: Suggest an improvement to Off Script.
+title: "[Feature] "
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What are you trying to do?
+      description: Describe your workflow and where it gets difficult. Use invented examples.
+    validations:
+      required: true
+  - type: textarea
+    id: change
+    attributes:
+      label: What would improve it?
+      description: Describe the outcome, relevant platforms and alternatives you tried.
+    validations:
+      required: true
+  - type: textarea
+    id: privacy
+    attributes:
+      label: Offline use and privacy
+      description: Would this need new permissions, downloads or external services?

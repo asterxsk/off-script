@@ -10,6 +10,7 @@ jar cf app.jar -C classes .
 d8 --release --min-api 28 --lib "$APIDIR/android.jar" --output . app.jar "$KOTLIN_HOME/lib/kotlin-stdlib.jar"
 cp "$LIBS"/*.so lib/arm64-v8a/
 cp -r ../../licenses .
+cp ../../LICENSE licenses/Off-Script.txt
 zip -qr base.apk licenses
 zip -q base.apk classes.dex lib/arm64-v8a/*.so
 zipalign -f -p 4 base.apk aligned.apk

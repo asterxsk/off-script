@@ -1,0 +1,7 @@
+* text=auto
+*.sh text eol=lf
+*.png binary
+*.ico binary
+*.woff2 binary
+web/cities.js linguist-generated=true
+web/icons.js linguist-generated=true

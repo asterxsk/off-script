@@ -1,0 +1,46 @@
+name: Bug report
+description: Report unexpected behavior or a crash.
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use invented examples. Remove recordings, personal details and session URLs.
+        For vulnerabilities, use [private reporting](https://github.com/asterxsk/off-script/security/advisories/new).
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      placeholder: v0.0.1
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - Android
+        - Windows
+        - Linux
+        - Browser preview or other
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: OS version and hardware
+      description: Include your browser or WebView version if relevant.
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: For reminder issues include the time zone and an example phrase.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and actual results
+      description: Include any error after removing personal details.
+    validations:
+      required: true

@@ -123,7 +123,16 @@ class Main:Activity(){
    frame.setOnApplyWindowInsetsListener { v,w ->
     val safe=w.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime())
     v.setPadding(safe.left,safe.top,safe.right,safe.bottom)
+    val height=if(w.isVisible(WindowInsets.Type.ime())) w.getInsets(WindowInsets.Type.ime()).bottom else 0
+    reportKeyboard(height)
     WindowInsets.CONSUMED
+   }
+  }else{
+   // On older Android versions adjustResize sizes the WebView for the IME.
+   frame.setOnApplyWindowInsetsListener { v,w ->
+    v.setPadding(w.systemWindowInsetLeft,w.systemWindowInsetTop,w.systemWindowInsetRight,w.systemWindowInsetBottom)
+    reportKeyboard(if(w.systemWindowInsetBottom > 120*resources.displayMetrics.density) w.systemWindowInsetBottom else 0)
+    w.consumeSystemWindowInsets()
    }
   }
   setContentView(frame)
@@ -134,6 +143,7 @@ class Main:Activity(){
   }
   web.settings.apply{javaScriptEnabled=true;domStorageEnabled=true;allowFileAccess=false;allowContentAccess=false;mediaPlaybackRequiresUserGesture=false}
   web.webViewClient=object:WebViewClient(){
+   override fun onPageFinished(v:WebView,url:String){frame.requestApplyInsets()}
    override fun onRenderProcessGone(v:WebView,detail:RenderProcessGoneDetail):Boolean {
     rendererLost=true
     frame.removeView(v)
@@ -165,6 +175,10 @@ class Main:Activity(){
   }
   web.addJavascriptInterface(Bridge(),"Droid")
   web.loadUrl(origin+"index.html")
+ }
+ private fun reportKeyboard(px:Int){
+  val imeDp=(px/resources.displayMetrics.density).toInt()
+  web.post{if(!isDestroyed&&!rendererLost)web.evaluateJavascript("window.onImeChange && window.onImeChange($imeDp)",null)}
  }
  override fun onDestroy(){
   pool.shutdown()
@@ -221,8 +235,10 @@ class Main:Activity(){
   if(Build.VERSION.SDK_INT>=30){
    val mask=WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
    window.insetsController?.setSystemBarsAppearance(if(dark) 0 else mask,mask)
-   window.statusBarColor=android.graphics.Color.TRANSPARENT
-   window.navigationBarColor=android.graphics.Color.TRANSPARENT
+   if(Build.VERSION.SDK_INT<35){
+    window.statusBarColor=android.graphics.Color.TRANSPARENT
+    window.navigationBarColor=android.graphics.Color.TRANSPARENT
+   }
    window.isNavigationBarContrastEnforced=false
    return
   }

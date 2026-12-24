@@ -12,7 +12,7 @@ def js(n,d):
 js('cities',cities)
 print(len(cities))
 icons={}
-for i in 'mic audio-lines notebook-pen bell settings search plus file-pen-line arrow-left check x chevron-right chevron-down pencil trash trash-2 clock-3 copy download file-text calendar-days calendar-plus ellipsis pause play square lock lock-open pin pin-off lightbulb users-round map-pin globe hard-drive circle-check info refresh-cw sparkles list-filter arrow-up-right arrow-right rotate-ccw loader-circle list-checks notebook book-open shield-check wifi-off circle-stop headphones type folder-open message-circle audio-waveform pen-line circle-plus sliders-horizontal feather sun moon monitor file-down'.split():
+for i in 'mic audio-lines notebook-pen bell settings search plus file-pen-line arrow-left check x chevron-right chevron-down pencil trash trash-2 clock-3 copy download file-text calendar-days calendar-plus ellipsis pause play square lock lock-open pin pin-off lightbulb users-round map-pin globe hard-drive circle-check info refresh-cw sparkles list-filter arrow-up-right arrow-right rotate-ccw loader-circle list-checks notebook book-open shield-check wifi-off circle-stop headphones type folder-open message-circle audio-waveform pen-line circle-plus sliders-horizontal feather sun moon monitor file-down bold italic underline strikethrough code heading list list-ordered table quote minus a-large-small pilcrow'.split():
  p=M/'lucide-static/icons'/(i+'.svg')
  if p.exists():icons[i]=re.sub(r'^.*?<svg[^>]*>|</svg>','',p.read_text(),flags=re.S).strip()
  else:print('missing',i)

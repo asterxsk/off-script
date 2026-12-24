@@ -14,7 +14,7 @@ window.Droid={
   if(q.cmd==='save')localStorage.setItem("state",JSON.stringify(q.state));
   const value={
    read: JSON.parse(localStorage.getItem("state")), status:[], level:{}, launch:"",
-   version:"0.0.3", checkUpdate:window.fixture||{version:""},
+   version:"0.0.4", checkUpdate:window.fixture||{version:""},
    readNotes:window.input
   }[q.cmd];
   setTimeout(()=>receive(n,{value}),1);
@@ -42,6 +42,9 @@ with sync_playwright() as pw:
         fits()
         page.locator(".entry button").first.tap()
         fits()
+        assert page.locator("#editorDock .fab-record").is_visible()
+        assert page.locator("#body.md-editor").is_visible()
+        assert page.evaluate("document.querySelector('#editorDock').getBoundingClientRect().right <= innerWidth")
         tap("Note options")
         assert page.evaluate("goBack()")
         expect(page.locator("dialog")).not_to_be_visible()
@@ -61,18 +64,22 @@ with sync_playwright() as pw:
     expect(page.get_by_role("switch",name="Check automatically")).to_have_attribute("aria-checked","false")
     expect(page.get_by_role("switch",name="Keep audio after transcription")).to_have_attribute("aria-checked","true")
     assert not page.evaluate("calls.some(q=>q.cmd==='checkUpdate')")
-    page.evaluate('window.fixture={version:"0.0.4",size:17000000}')
+    page.evaluate('window.fixture={version:"0.0.5",size:17000000}')
     row("Check for updates")
     tap("Cancel")
     assert not page.evaluate("calls.some(q=>q.cmd==='installUpdate')")
     row("Check for updates")
     tap("Download and install")
-    page.wait_for_function("calls.some(q=>q.cmd==='installUpdate' && q.version==='0.0.4')")
+    page.wait_for_function("calls.some(q=>q.cmd==='installUpdate' && q.version==='0.0.5')")
     page.evaluate('window.input={name:"Draft.md",text:"# Trip\\n\\nJune <img onerror=fail()>"}')
     row("Import notes")
     tap("Import")
     page.get_by_text("Trip",exact=True).wait_for()
     assert not page.locator(".entry img").count()
+    page.get_by_text("Trip",exact=True).tap()
+    expect(page.locator("#body")).to_contain_text("<img onerror=fail()>")
+    assert not page.locator("#body img").count()
+    tap("Done")
     page.evaluate("""()=>{
       const n=db.notes[0];
       n.tasks=[{text:'Pack',done:true,id:0}];

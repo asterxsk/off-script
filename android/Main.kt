@@ -2,12 +2,16 @@ package app.offscript
 import android.app.*
 import android.content.res.Configuration
 import android.view.View
+import android.view.ViewGroup
+import android.view.WindowInsets
+import android.view.WindowInsetsController
 import android.content.*
 import android.content.pm.PackageManager
 import android.media.*
 import android.os.*
 import android.provider.CalendarContract
 import android.webkit.*
+import android.widget.FrameLayout
 import java.io.*
 import java.net.*
 import java.util.concurrent.Executors
@@ -91,6 +95,7 @@ class Recorder:Service(){
 class Main:Activity(){
  companion object{init{System.loadLibrary("offscript")}}
  external fun engine(root:String,bin:String,q:String):String
+ lateinit var container:FrameLayout
  lateinit var web:WebView
  val pool=Executors.newFixedThreadPool(4)
  val pending=mutableMapOf<Int,Int>()
@@ -105,12 +110,32 @@ class Main:Activity(){
  override fun onNewIntent(i:Intent){super.onNewIntent(i);web.evaluateJavascript("window.route && route("+JSONObject.quote(launchAction(i))+")",null)}
  override fun onCreate(b:Bundle?){
   super.onCreate(b)
+  container=FrameLayout(this)
   web=WebView(this)
+  container.addView(web,FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT))
+  setContentView(container)
   applyBars(appearanceMode())
-  web.setOnApplyWindowInsetsListener{v,w->v.setPadding(w.systemWindowInsetLeft,w.systemWindowInsetTop,w.systemWindowInsetRight,w.systemWindowInsetBottom);w}
+  window.decorView.post{if(!isDestroyed)applyBars(appearanceMode())}
+  container.setOnApplyWindowInsetsListener{v,w->
+   if(Build.VERSION.SDK_INT>=30){
+    val bars=w.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+    val ime=w.getInsets(WindowInsets.Type.ime())
+    container.setPadding(bars.left,bars.top,bars.right,maxOf(bars.bottom,ime.bottom))
+    val imeVisible=w.isVisible(WindowInsets.Type.ime())
+    val imeDp=if(imeVisible)(ime.bottom/resources.displayMetrics.density).toInt() else 0
+    web.post{if(!isDestroyed)web.evaluateJavascript("window.onImeChange && window.onImeChange($imeDp)",null)}
+    WindowInsets.CONSUMED
+   }else{
+    applyLegacyInsets(v,w)
+   }
+  }
   web.settings.apply{javaScriptEnabled=true;domStorageEnabled=true;allowFileAccess=false;allowContentAccess=false;mediaPlaybackRequiresUserGesture=false}
   web.webViewClient=object:WebViewClient(){
    override fun shouldOverrideUrlLoading(v:WebView,r:WebResourceRequest)=true
+   override fun onPageFinished(view:WebView?,url:String?){
+    super.onPageFinished(view,url)
+    container.requestApplyInsets()
+   }
    override fun shouldInterceptRequest(v:WebView,r:WebResourceRequest):WebResourceResponse{
     val path=r.url.toString().removePrefix(origin)
     if(r.url.toString().startsWith(origin)&&path.matches(Regex("[a-z0-9.-]+"))){
@@ -121,8 +146,15 @@ class Main:Activity(){
    }
   }
   web.addJavascriptInterface(Bridge(),"Droid")
-  setContentView(web)
   web.loadUrl(origin+"index.html")
+ }
+ @Suppress("DEPRECATION")
+ private fun applyLegacyInsets(v:View,w:WindowInsets):WindowInsets{
+  v.setPadding(w.systemWindowInsetLeft,w.systemWindowInsetTop,w.systemWindowInsetRight,w.systemWindowInsetBottom)
+  val bottomDp=(w.systemWindowInsetBottom/resources.displayMetrics.density).toInt()
+  val imeDp=if(bottomDp>120)bottomDp else 0
+  web.post{if(!isDestroyed)web.evaluateJavascript("window.onImeChange && window.onImeChange($imeDp)",null)}
+  return w.consumeSystemWindowInsets()
  }
  override fun onBackPressed(){web.evaluateJavascript("window.goBack && goBack()"){if(it!="true")moveTaskToBack(true)}}
  fun permit(n:Int,code:Int,perm:String){
@@ -154,15 +186,24 @@ class Main:Activity(){
  private val themePrefs by lazy {getSharedPreferences("appearance",MODE_PRIVATE)}
  private fun appearanceMode() = themePrefs.getString("appearance","system") ?: "system"
  private fun night() = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+ @Suppress("DEPRECATION")
  private fun applyBars(mode:String){
   val dark=mode=="dark" || (mode=="system" && night())
   val color=if(dark) 0xff161618.toInt() else 0xfffcfbf8.toInt()
+  container.setBackgroundColor(color)
   web.setBackgroundColor(color)
-  window.statusBarColor=color
-  window.navigationBarColor=color
-  val flags=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
-  val current=window.decorView.systemUiVisibility
-  window.decorView.systemUiVisibility=if(dark) current and flags.inv() else current or flags
+  if(Build.VERSION.SDK_INT<35){
+   window.statusBarColor=color
+   window.navigationBarColor=color
+  }
+  if(Build.VERSION.SDK_INT>=30){
+   val lightBars=WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+   window.insetsController?.setSystemBarsAppearance(if(dark) 0 else lightBars,lightBars)
+  }else{
+   val flags=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+   val current=window.decorView.systemUiVisibility
+   window.decorView.systemUiVisibility=if(dark) current and flags.inv() else current or flags
+  }
  }
  override fun onConfigurationChanged(newConfig:Configuration){
   super.onConfigurationChanged(newConfig)

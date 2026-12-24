@@ -20,7 +20,10 @@ let seq = 0,
   job = {},
   downloading = {},
   saving = Promise.resolve(),
-  playerUrl;
+  playerUrl,
+  activeEd = null,
+  activePopover = null,
+  modalBackdropDown = false;
 const now = () => Date.now(),
   uid = () =>
     crypto.randomUUID?.() ||
@@ -110,17 +113,93 @@ document.addEventListener("click", async (e) => {
     delete el.dataset.busy;
   }
 });
+function closePopovers() {
+  activePopover = null;
+  let pop = $("#fmtPopover");
+  if (pop) {
+    pop.hidden = true;
+    pop.innerHTML = "";
+  }
+  document
+    .querySelectorAll(".fmt-btn.open, .tbl-more.open")
+    .forEach((b) => b.classList.remove("open"));
+}
+document.addEventListener("pointerdown", (e) => {
+  if (
+    activePopover &&
+    !e.target.closest("#fmtPopover, .fmt-btn[data-fmt], .tbl-more")
+  )
+    closePopovers();
+  let cityInput = $("#city"),
+    cityList = $("#cityList");
+  if (
+    cityInput &&
+    cityList &&
+    cityList.innerHTML &&
+    !e.target.closest("#city, #cityList")
+  ) {
+    cityList.innerHTML = "";
+    cityInput.setAttribute("aria-expanded", "false");
+  }
+});
+function syncViewport() {
+  const vv = window.visualViewport;
+  const kb = vv ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) : 0;
+  document.documentElement.style.setProperty(
+    "--kb-offset",
+    Math.round(kb) + "px",
+  );
+  if (activeEd) activeEd.ensureCaretVisible(false);
+}
+window.onImeChange = (imeDp) => {
+  syncViewport();
+  if (Number(imeDp) > 0 && activeEd) {
+    requestAnimationFrame(() => activeEd?.ensureCaretVisible(false));
+    setTimeout(() => activeEd?.ensureCaretVisible(false), 120);
+  }
+};
+if (window.visualViewport) {
+  window.visualViewport.addEventListener("resize", syncViewport);
+  window.visualViewport.addEventListener("scroll", syncViewport);
+}
+window.addEventListener("resize", syncViewport);
 function hide() {
+  closePopovers();
   document.body.append($("#toast"));
   modal.close();
   modal.innerHTML = "";
   modal.onkeydown = null;
+  modalBackdropDown = false;
 }
 modal.addEventListener("cancel", (e) => {
   e.preventDefault();
   hide();
 });
+const outsideModal = (e) => {
+  const r = modal.getBoundingClientRect();
+  return (
+    e.clientX < r.left ||
+    e.clientX > r.right ||
+    e.clientY < r.top ||
+    e.clientY > r.bottom
+  );
+};
+modal.addEventListener("pointerdown", (e) => {
+  modalBackdropDown = modal.open && e.target === modal && outsideModal(e);
+});
+modal.addEventListener("click", (e) => {
+  if (
+    modalBackdropDown &&
+    modal.open &&
+    e.target === modal &&
+    e.detail !== 0 &&
+    outsideModal(e)
+  )
+    hide();
+  modalBackdropDown = false;
+});
 function dialog(title, body) {
+  closePopovers();
   document.body.append($("#toast"));
   modal.innerHTML =
     '<div class="bar"><h2 id="heading">' +
@@ -211,51 +290,27 @@ function base(mode, title = "", body = "") {
   };
 }
 function starter() {
-  let idea = base("idea", "Book lending tracker"),
-    meeting = base(
-      "meeting",
-      "Design check-in",
-      "Keep the first version simple. Ask Priya for a mobile mockup.",
-    ),
-    guide = base(
-      "note",
-      "Welcome to Off Script",
-      "Press Quick idea to capture a thought, or Meeting to record while you type. Use New note for the keyboard.\n\nTry writing “I’ll send the draft tomorrow at 2 PM.” A suggestion will appear below. You decide whether to save it.\n\nOpen Settings to install the two offline models for transcription and formatting. You can record before setup. These examples are yours to edit or remove.",
-    );
-  idea.plan = {
-    summary:
-      "Take a photo of the book cover and pick the friend who borrowed it.",
-    later: [{ text: "Try barcode scanning later.", id: 0 }],
-    experiment: "Try the sketch with a friend who borrows books.",
-  };
-  idea.raw = [
-    {
-      text: "I keep forgetting which books I lend people. Take a picture of the cover, pick a friend and that’s it. Try barcode scanning later. I’ll sketch the checkout screen tomorrow at 2 PM.",
-      ms: 0,
-    },
-  ];
-  idea.tasks = [{ text: "Sketch the checkout screen", id: 0 }];
-  meeting.raw = [
-    {
-      text: "We’re going with the blue design. Priya will send the mockup. Friday might work.",
-      ms: 0,
-    },
-  ];
-  meeting.plan = {
-    summary: "We chose blue. Friday is still tentative.",
-    decisions: [{ text: "We’re going with the blue design.", id: 0 }],
-  };
-  meeting.tasks = [{ text: "Priya will send the mockup.", id: 0 }];
+  let guide = base(
+    "note",
+    "Welcome to Off Script",
+    "Off Script keeps your voice recordings, formatted notes, and reminders completely private and stored on this device. Start writing right away or tap the Record button at the bottom whenever an idea strikes.\n\n- [ ] Tap the bottom Record button to capture audio immediately, or pick a homepage preset\n- [ ] Style notes with headings, italics, text sizes, lists, and expandable tables from the bottom toolbar\n- [ ] Write a phrase like “I’ll send the draft tomorrow at 2 PM” to review a smart reminder\n- [ ] Open Settings to install offline models for on-device transcription and note formatting\n- [ ] Copy or export any note as clean Markdown from the options menu",
+  );
   return {
-    notes: [guide, idea, meeting].map((n) => ({ ...n, example: true })),
+    notes: [{ ...guide, example: true }],
     alerts: [],
     routines: {},
     retain: false,
   };
 }
+const plainText = (s) =>
+  typeof mdEditor !== "undefined" ? mdEditor.stripMarkdown(s || "") : s || "";
 const nameOf = (n) =>
   n.title ||
-  n.body.trim().split("\n")[0].slice(0, 60) ||
+  plainText(n.body)
+    .split("\n")
+    .map((l) => l.trim())
+    .find(Boolean)
+    ?.slice(0, 60) ||
   { idea: "Quick idea", meeting: "Meeting", note: "Untitled note" }[n.mode];
 const modes = { idea: "Quick idea", meeting: "Meeting", note: "Note" },
   typeIcon = { idea: "lightbulb", meeting: "users-round", note: "file-text" };
@@ -284,10 +339,26 @@ function navigation() {
     "<small>" +
     icon("lock", 16) +
     "Stored on this device</small>";
-  $("nav").innerHTML = note ? "" : linksHtml();
+  $("nav").innerHTML = note
+    ? ""
+    : '<div class="nav-pill">' +
+      linksHtml() +
+      "</div>" +
+      (screen === "home"
+        ? '<button type="button" class="fab-record" ' +
+          click(() => record("note")) +
+          ' aria-label="Record">' +
+          icon("mic", 22) +
+          "</button>"
+        : "");
 }
 function go(s = "home") {
   if (recording) return toast("Stop recording to leave this note.");
+  closePopovers();
+  if (activeEd) {
+    activeEd.destroy();
+    activeEd = null;
+  }
   hide();
   note = null;
   screen = s;
@@ -296,9 +367,10 @@ function go(s = "home") {
   ({ home, alerts, settings })[s]();
 }
 function entry(n, menu = true) {
+  let plain = plainText(n.body);
   let snippet =
     n.plan.summary ||
-    (n.title ? n.body : n.body.split("\n").slice(1).join(" ")) ||
+    (n.title ? plain : plain.split("\n").slice(1).join(" ")) ||
     n.raw[0]?.text ||
     (n.clips.length ? "Recording saved" : "No content yet");
   return (
@@ -316,7 +388,7 @@ function entry(n, menu = true) {
     "</span></span><small>" +
     esc(
       n.example
-        ? "Example"
+        ? "Welcome"
         : new Date(n.updated).toLocaleDateString(undefined, {
             month: "short",
             day: "numeric",
@@ -342,7 +414,7 @@ function home() {
     "</b>" +
     art[mode] +
     '<span class="round">' +
-    icon("mic", 21) +
+    icon(typeIcon[mode], 20) +
     "</span></button>";
   let rows = db.notes
     .filter(
@@ -388,7 +460,7 @@ function home() {
     (real.length
       ? "Recent notes"
       : examples.length
-        ? "Explore examples"
+        ? "Get started"
         : "Recent notes") +
     '</h2><button class="subtle" ' +
     click(filters) +
@@ -399,8 +471,7 @@ function home() {
     "</button></div>" +
     (real.length ? group(real) : "") +
     (examples.length
-      ? (real.length ? '<h2 class="section">Examples</h2>' : "") +
-        group(examples)
+      ? (real.length ? '<h2 class="section">Welcome</h2>' : "") + group(examples)
       : "") +
     (!rows.length
       ? empty(
@@ -410,7 +481,8 @@ function home() {
             ? "Your first note will appear here."
             : "Try a different filter.",
         )
-      : "");
+      : "") +
+    btn("Record", "mic", () => record("note"), "fab-home desktop", "Record");
 }
 const empty = (i, t, d) =>
   '<div class="empty">' +
@@ -448,6 +520,7 @@ function search() {
           [
             nameOf(n),
             n.body,
+            plainText(n.body),
             n.plan.summary,
             ...n.raw.map((r) => r.text),
             ...n.tasks.map((t) => t.text),
@@ -564,6 +637,7 @@ function changed(n) {
 }
 function edit(n, focus = false) {
   if (recording && note !== n) return;
+  closePopovers();
   hide();
   note = n;
   screen = "home";
@@ -571,12 +645,252 @@ function edit(n, focus = false) {
   navigation();
   editor();
   scrollTo(0, 0);
-  if (focus) $("#body").focus();
+  if (focus) activeEd ? activeEd.focus() : $("#body")?.focus();
+}
+const blockLabels = {
+  p: "Normal",
+  h1: "H1",
+  h2: "H2",
+  h3: "H3",
+  blockquote: "Quote",
+  pre: "Code",
+};
+function updateFmtState(st) {
+  if (!st) return;
+  let lbl = $("#fmtTypeLabel");
+  if (lbl) lbl.textContent = blockLabels[st.block] || "Normal";
+  for (let k of ["bold", "italic", "underline", "strike", "code"]) {
+    let b = document.querySelector('.fmt-btn[data-fmt="' + k + '"]');
+    if (b) b.setAttribute("aria-pressed", String(!!st[k]));
+  }
+  let szBtn = document.querySelector('.fmt-btn[data-fmt="size"]');
+  if (szBtn)
+    szBtn.setAttribute("aria-pressed", String(st.size && st.size !== "md"));
+}
+function openFmtPopover(kind, anchorEl, items) {
+  if (activePopover === kind) {
+    closePopovers();
+    return;
+  }
+  closePopovers();
+  let pop = $("#fmtPopover");
+  if (!pop || !anchorEl) return;
+  activePopover = kind;
+  anchorEl.classList.add("open");
+  pop.innerHTML =
+    '<div class="fmt-menu">' +
+    items
+      .map(
+        (it) =>
+          '<button type="button" class="fmt-opt ' +
+          (it.cls || "") +
+          (it.active ? " on" : "") +
+          '" ' +
+          click(() => {
+            closePopovers();
+            it.fn();
+          }) +
+          ' aria-label="' +
+          esc(it.label) +
+          '">' +
+          (it.icon ? icon(it.icon, 17) : "") +
+          '<span class="fill ' +
+          (it.textCls || "") +
+          '">' +
+          esc(it.label) +
+          "</span>" +
+          (it.active ? icon("check", 15) : "") +
+          "</button>",
+      )
+      .join("") +
+    "</div>";
+  pop.hidden = false;
+  let r = anchorEl.getBoundingClientRect(),
+    pw = pop.offsetWidth,
+    ph = pop.offsetHeight,
+    vw = window.visualViewport ? window.visualViewport.width : window.innerWidth,
+    vh = window.visualViewport
+      ? window.visualViewport.height
+      : window.innerHeight;
+  let left = Math.max(12, Math.min(vw - pw - 12, r.left + r.width / 2 - pw / 2));
+  let top = r.top - ph - 10;
+  if (top < 12) top = Math.min(vh - ph - 12, r.bottom + 10);
+  pop.style.left = Math.round(left) + "px";
+  pop.style.top = Math.max(12, Math.round(top)) + "px";
 }
 function editor() {
   const n = note;
   if (!n) return;
+  closePopovers();
+  if (activeEd) {
+    activeEd.destroy();
+    activeEd = null;
+  }
   const rec = !!recording;
+  const fmtBtn = (k, label, ic, fn, extra = "", text = "") =>
+    '<button type="button" class="fmt-btn ' +
+    extra +
+    '" data-fmt="' +
+    k +
+    '" aria-label="' +
+    esc(label) +
+    '" ' +
+    click(fn) +
+    ">" +
+    (ic ? icon(ic, 17) : "") +
+    text +
+    "</button>";
+  const dockHtml = rec
+    ? '<div id="editorDock" class="editor-dock recording-dock"><div class="record"><b class="timer" id="duration">00:00</b><div class="wave fill">' +
+      Array(36).fill("<i></i>").join("") +
+      "</div>" +
+      ib("Pause", "pause", pause, "pauser") +
+      btn("Stop", "square", stop, "stop") +
+      "</div></div>"
+    : '<div id="editorDock" class="editor-dock">' +
+      (tab === "notes" && !n.lock
+        ? '<div class="fmt-bar" role="toolbar" aria-label="Formatting">' +
+          '<div class="fmt-scroll">' +
+          fmtBtn(
+            "type",
+            "Text type",
+            "",
+            (el) => {
+              let st = activeEd?.getState() || { block: "p" };
+              openFmtPopover("type", el, [
+                {
+                  label: "Normal",
+                  icon: "pilcrow",
+                  active: st.block === "p",
+                  fn: () => activeEd?.setBlock("p"),
+                },
+                {
+                  label: "Heading 1",
+                  textCls: "opt-h1",
+                  active: st.block === "h1",
+                  fn: () => activeEd?.setBlock("h1"),
+                },
+                {
+                  label: "Heading 2",
+                  textCls: "opt-h2",
+                  active: st.block === "h2",
+                  fn: () => activeEd?.setBlock("h2"),
+                },
+                {
+                  label: "Heading 3",
+                  textCls: "opt-h3",
+                  active: st.block === "h3",
+                  fn: () => activeEd?.setBlock("h3"),
+                },
+                {
+                  label: "Quote",
+                  icon: "quote",
+                  active: st.block === "blockquote",
+                  fn: () => activeEd?.setBlock("blockquote"),
+                },
+                {
+                  label: "Code block",
+                  icon: "code",
+                  active: st.block === "pre",
+                  fn: () => activeEd?.setBlock("pre"),
+                },
+              ]);
+            },
+            "fmt-type",
+            '<span id="fmtTypeLabel">Normal</span>' + icon("chevron-down", 14),
+          ) +
+          fmtBtn(
+            "size",
+            "Text size",
+            "a-large-small",
+            (el) => {
+              let st = activeEd?.getState() || { size: "md" };
+              openFmtPopover("size", el, [
+                {
+                  label: "Small",
+                  textCls: "opt-sm",
+                  active: st.size === "sm",
+                  fn: () => activeEd?.setSize("sm"),
+                },
+                {
+                  label: "Normal",
+                  active: !st.size || st.size === "md",
+                  fn: () => activeEd?.setSize("md"),
+                },
+                {
+                  label: "Large",
+                  textCls: "opt-lg",
+                  active: st.size === "lg",
+                  fn: () => activeEd?.setSize("lg"),
+                },
+                {
+                  label: "Extra large",
+                  textCls: "opt-xl",
+                  active: st.size === "xl",
+                  fn: () => activeEd?.setSize("xl"),
+                },
+              ]);
+            },
+            "fmt-size",
+          ) +
+          '<span class="fmt-sep" aria-hidden="true"></span>' +
+          fmtBtn("bold", "Bold", "bold", () => activeEd?.toggleInline("bold")) +
+          fmtBtn("italic", "Italic", "italic", () =>
+            activeEd?.toggleInline("italic"),
+          ) +
+          fmtBtn("underline", "Underline", "underline", () =>
+            activeEd?.toggleInline("underline"),
+          ) +
+          fmtBtn("strike", "Strikethrough", "strikethrough", () =>
+            activeEd?.toggleInline("strike"),
+          ) +
+          fmtBtn("code", "Inline code", "code", () =>
+            activeEd?.toggleInline("code"),
+          ) +
+          '</div><span class="fmt-sep" aria-hidden="true"></span>' +
+          fmtBtn(
+            "add",
+            "Insert list or table",
+            "plus",
+            (el) => {
+              openFmtPopover("add", el, [
+                {
+                  label: "Checklist",
+                  icon: "list-checks",
+                  fn: () => activeEd?.insertList("todo"),
+                },
+                {
+                  label: "Bullet list",
+                  icon: "list",
+                  fn: () => activeEd?.insertList("ul"),
+                },
+                {
+                  label: "Numbered list",
+                  icon: "list-ordered",
+                  fn: () => activeEd?.insertList("ol"),
+                },
+                {
+                  label: "Table",
+                  icon: "table",
+                  fn: () => activeEd?.insertTable(2, 2),
+                },
+                {
+                  label: "Divider",
+                  icon: "minus",
+                  fn: () => activeEd?.insertHr(),
+                },
+              ]);
+            },
+            "fmt-add",
+          ) +
+          "</div>"
+        : "") +
+      '<button type="button" class="fab-record" ' +
+      click(() => record(n.mode || "note", n)) +
+      ' aria-label="Record">' +
+      icon("mic", 22) +
+      "</button></div>" +
+      '<div id="fmtPopover" class="fmt-popover" hidden></div>';
   main.innerHTML =
     '<div class="editor"><div class="bar">' +
     (rec
@@ -585,41 +899,14 @@ function editor() {
     '<div class="row">' +
     (rec
       ? ""
-      : btn(
-          "Record",
-          "mic",
-          () =>
-            n.mode === "note"
-              ? dialog(
-                  "Record as",
-                  btn(
-                    "Quick idea",
-                    "lightbulb",
-                    () => record("idea", n),
-                    "idea",
-                  ) +
-                    btn(
-                      "Meeting",
-                      "users-round",
-                      () => record("meeting", n),
-                      "meeting",
-                    ),
-                )
-              : record(n.mode, n),
-          "secondary sm",
-        ) +
-        ib("Note options", "ellipsis", () => options(n)) +
+      : ib("Note options", "ellipsis", () => options(n)) +
         btn("Done", null, () => go(), "primary sm")) +
     "</div></div>" +
     '<input id="title" aria-label="Title" placeholder="Untitled" value="' +
     esc(n.title) +
     '" ' +
     (n.lock ? "readonly" : "") +
-    '><div class="wrap">' +
-    (rec
-      ? '<span class="pill">' + modes[n.mode] + "</span>"
-      : btn(modes[n.mode], "chevron-down", switchMode, "sm secondary")) +
-    "<small>" +
+    '><div class="wrap meta-row"><small>' +
     new Date(n.created).toLocaleString(undefined, {
       month: "short",
       day: "numeric",
@@ -628,15 +915,10 @@ function editor() {
     }) +
     "</small>" +
     (n.lock ? icon("lock", 16) : "") +
-    (n.example ? '<span class="pill">Example</span>' : "") +
+    (n.example ? '<span class="pill">Welcome</span>' : "") +
     "</div>" +
     (rec
-      ? '<div class="record"><b class="timer" id="duration">00:00</b><div class="wave fill">' +
-        Array(36).fill("<i></i>").join("") +
-        "</div>" +
-        ib("Pause", "pause", pause, "pauser") +
-        btn("Stop", "square", stop, "stop") +
-        "</div>"
+      ? ""
       : '<div class="tabs">' +
         ["notes", "transcript"]
           .map((t) =>
@@ -652,32 +934,76 @@ function editor() {
           )
           .join("") +
         "</div>") +
-    '<div id="progress"></div><div id="page"></div><div id="suggest"></div></div>';
+    '<div id="progress"></div><div id="page"></div><div id="suggest"></div>' +
+    dockHtml +
+    "</div>";
+  let dock = $("#editorDock");
+  if (dock)
+    dock.addEventListener("mousedown", (e) => {
+      if (e.target.closest(".fmt-bar")) e.preventDefault();
+    });
+  let pop = $("#fmtPopover");
+  if (pop) pop.addEventListener("mousedown", (e) => e.preventDefault());
   if (tab === "notes") {
     $("#page").innerHTML =
       (n.raw.length || rec ? "<h3>My notes</h3>" : "") +
-      '<textarea id="body" aria-label="My notes" placeholder="' +
-      (rec ? "Add your thoughts while recording…" : "Start writing…") +
-      '" ' +
-      (n.lock ? "readonly" : "") +
-      ">" +
-      esc(n.body) +
-      '</textarea><div id="plan"></div>';
-    let body = $("#body"),
-      fit = () => {
-        body.style.height = "auto";
-        body.style.height = body.scrollHeight + 6 + "px";
-      };
-    fit();
-    body.oninput = () => {
-      fit();
-      n.body = body.value;
-      n.example = false;
-      if (recording) candidates(n);
-      else suggestions();
-      changed(n);
-      planView();
-    };
+      '<div id="body" class="md-editor" role="textbox" aria-multiline="true" aria-label="My notes"></div><div id="plan"></div>';
+    activeEd = mdEditor.mount($("#body"), n.body, {
+      locked: !!n.lock,
+      placeholder: rec ? "Add your thoughts while recording…" : "Start writing…",
+      onChange(md) {
+        n.body = md;
+        n.example = false;
+        if (recording) candidates(n);
+        else suggestions();
+        changed(n);
+        planView();
+      },
+      onStateChange: updateFmtState,
+      onTableMenu(anchorEl, tblActs) {
+        openFmtPopover("table", anchorEl, [
+          {
+            label: "Add row above",
+            icon: "plus",
+            fn: () => tblActs.addRowAbove(),
+          },
+          {
+            label: "Add row below",
+            icon: "plus",
+            fn: () => tblActs.addRowBelow(),
+          },
+          {
+            label: "Add column left",
+            icon: "plus",
+            fn: () => tblActs.addColLeft(),
+          },
+          {
+            label: "Add column right",
+            icon: "plus",
+            fn: () => tblActs.addColRight(),
+          },
+          {
+            label: "Delete row",
+            icon: "trash-2",
+            cls: "danger",
+            fn: () => tblActs.deleteRow(),
+          },
+          {
+            label: "Delete column",
+            icon: "trash-2",
+            cls: "danger",
+            fn: () => tblActs.deleteCol(),
+          },
+          {
+            label: "Delete table",
+            icon: "trash-2",
+            cls: "danger",
+            fn: () => tblActs.deleteTable(),
+          },
+        ]);
+      },
+    });
+    updateFmtState(activeEd.getState());
     planView();
   } else transcript();
   $("#title").oninput = (e) => {
@@ -686,25 +1012,6 @@ function editor() {
   };
   progress();
   suggestions();
-}
-function switchMode() {
-  const n = note;
-  if (job[n.id])
-    return toast("Wait for processing to finish before switching format.");
-  dialog(
-    "Note format",
-    ["idea", "meeting", "note"]
-      .map((k) =>
-        btn(modes[k], typeIcon[k], () => {
-          n.mode = k;
-          changed(n);
-          hide();
-          editor();
-          if (k !== "note" && n.raw.length && models[1]?.ready) format(n);
-        }),
-      )
-      .join(""),
-  );
 }
 function source(i) {
   if (i == null) return "";
@@ -1537,11 +1844,11 @@ function settings() {
     'On this device</b><p>Notes and recordings stay here. The app only downloads models when you ask. Calendar handoffs include the fields you approve.</p><p class="subtle">Offline city data from GeoNames · CC BY 4.0. No location access needed.</p></div>' +
     (db.notes.some((n) => n.example)
       ? btn(
-          "Remove example notes",
+          "Remove welcome note",
           "trash-2",
           () =>
             confirmAction(
-              "Remove examples?",
+              "Remove welcome note?",
               "Edited notes will stay.",
               "Remove",
               () => {
@@ -1807,7 +2114,7 @@ function candidates(n) {
       prior.text += " " + row.text.trim();
     else spoken.push({ ...row, i });
   }
-  for (let row of [...spoken, { text: n.body }]) {
+  for (let row of [...spoken, { text: plainText(n.body) }]) {
     for (let item of detect(row.text)) {
       let key = item.phrase
         .toLowerCase()
@@ -2245,6 +2552,10 @@ function alerts() {
       : "");
 }
 function goBack() {
+  if (activePopover) {
+    closePopovers();
+    return true;
+  }
   if (modal.open) {
     hide();
     return true;

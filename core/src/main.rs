@@ -120,7 +120,7 @@ fn serve(mut req: Request, root: &Path, bin: &Path, origin: &str, token: &str) {
             req,
             include_str!("../../web/index.html")
  .replace(r#"<link rel="stylesheet" href="style.css">"#,concat!("<style>",include_str!("../../web/style.css"),"</style>"))
- .replace(r#"<script src="icons.js"></script><script src="cities.js"></script><script src="art.js"></script><script src="time.js"></script><script src="app.js"></script>"#,r#"<script src="bundle.js"></script>"#).into_bytes(),
+ .replace(r#"<script src="icons.js"></script><script src="cities.js"></script><script src="art.js"></script><script src="time.js"></script><script src="markdown.js"></script><script src="app.js"></script>"#,r#"<script src="bundle.js"></script>"#).into_bytes(),
             "text/html; charset=utf-8",
         );
     }
@@ -141,6 +141,8 @@ fn serve(mut req: Request, root: &Path, bin: &Path, origin: &str, token: &str) {
                 include_str!("../../web/art.js"),
                 ";\n",
                 include_str!("../../web/time.js"),
+                ";\n",
+                include_str!("../../web/markdown.js"),
                 ";\n",
                 include_str!("../../web/app.js")
             )

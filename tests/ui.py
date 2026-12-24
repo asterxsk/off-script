@@ -131,8 +131,90 @@ with TemporaryDirectory() as home, sync_playwright() as p:
         page.get_by_text('TheWhisper',exact=False).first.wait_for()
         shot('models')
         b('Close')
+        # Verify welcome note, direct recording, click-off dismissal, Markdown toolbar, dynamic lists, 4-way tables, and keyboard auto-scroll
+        b('Notes')
+        page.set_viewport_size({'width':390,'height':844})
+        assert page.locator('nav .nav-pill').is_visible()
+        assert page.locator('nav .fab-record[aria-label="Record"]').is_visible()
+        # Click-off closes dialog backdrop
+        b('Search')
+        page.locator('dialog[open]').wait_for()
+        dbox=page.locator('dialog').bounding_box()
+        page.mouse.click(20, max(8, dbox['y']-25) if dbox['y']>16 else 4)
+        page.locator('dialog').wait_for(state='hidden')
+        # Welcome note has paragraph + interactive feature todos, no mode switcher under title, no top Record button
+        page.locator('.entry').filter(has_text='Welcome to Off Script').first.click()
+        assert page.locator('.meta-row button').count()==0
+        assert page.locator('.editor > .bar:first-child button[aria-label="Record"]').count()==0
+        assert page.locator('#editorDock .fab-record[aria-label="Record"]').is_visible()
+        assert page.locator('#body p').count()>=1 and page.locator('#body input.md-cb').count()>=4
+        page.locator('#body input.md-cb').first.click()
+        assert '- [x] ' in page.evaluate('note.body')
+        # Direct recording inside note without 'Record as' prompt
+        page.locator('#editorDock .fab-record[aria-label="Record"]').click()
+        page.locator('#live').wait_for()
+        assert not page.locator('dialog').is_visible()
+        b('Stop')
+        page.locator('#editorDock .fmt-bar').wait_for()
+        b('Done')
+        # New note: formatting toolbar, popovers, click-off, dynamic list, 4-way horizontally scrollable table, and keyboard auto-scroll
+        b('New note')
+        f('title','Markdown test')
+        page.locator('#body').click()
+        page.keyboard.type('Section heading')
+        page.locator('.fmt-btn[data-fmt="type"]').click()
+        page.locator('#fmtPopover:not([hidden])').wait_for()
+        page.mouse.click(16, 110)
+        page.locator('#fmtPopover').wait_for(state='hidden')
+        page.locator('.fmt-btn[data-fmt="type"]').click()
+        page.locator('#fmtPopover button[aria-label="Heading 1"]').click()
+        assert page.locator('#body h1').count()==1
+        page.keyboard.press('Enter')
+        page.locator('.fmt-btn[data-fmt="italic"]').click()
+        page.keyboard.type('Emphasized')
+        page.locator('.fmt-btn[data-fmt="italic"]').click()
+        assert page.locator('#body em, #body i').count()>=1 and '*Emphasized*' in page.evaluate('note.body')
+        page.keyboard.press('Enter')
+        page.locator('.fmt-btn[data-fmt="size"]').click()
+        page.locator('#fmtPopover button[aria-label="Large"]').click()
+        page.keyboard.type('Large text')
+        assert page.locator('#body [data-size="lg"]').count()>=1
+        page.keyboard.press('Enter')
+        page.locator('.fmt-btn[data-fmt="add"]').click()
+        page.locator('#fmtPopover button[aria-label="Bullet list"]').click()
+        page.keyboard.type('Item one')
+        page.keyboard.press('Enter')
+        page.keyboard.type('Item two')
+        assert page.locator('#body ul:not(.md-todo) li').count()==2
+        page.keyboard.press('Enter')
+        page.keyboard.press('Enter')
+        page.locator('.fmt-btn[data-fmt="add"]').click()
+        page.locator('#fmtPopover button[aria-label="Table"]').click()
+        wrap=page.locator('#body .md-table-wrap.selected').first
+        wrap.wait_for()
+        for c in ['.tbl-add-top','.tbl-add-bottom','.tbl-add-left','.tbl-add-right']:
+            assert wrap.locator(c).is_visible()
+        r0, c0 = wrap.locator('tr').count(), wrap.locator('thead th').count()
+        wrap.locator('.tbl-add-bottom').click()
+        wrap.locator('.tbl-add-top').click()
+        wrap.locator('.tbl-add-right').click()
+        wrap.locator('.tbl-add-left').click()
+        wrap.locator('.tbl-add-right').click()
+        assert wrap.locator('tr').count()==r0+2 and wrap.locator('thead th').count()==c0+3
+        assert page.evaluate("(() => { const s = document.querySelector('.md-table-scroll'); return s.scrollWidth > s.clientWidth; })()")
+        no_overflow()
+        page.locator('#body h1').click()
+        assert page.locator('#body .md-table-wrap.selected').count()==0
+        page.set_viewport_size({'width':390,'height':420})
+        page.locator('#body > p').last.click()
+        for i in range(18):
+            page.keyboard.press('Enter')
+            page.keyboard.type(f'Auto scroll line {i}')
+        page.wait_for_timeout(120)
+        assert page.evaluate("(() => { const r = window.getSelection().getRangeAt(0).getClientRects(); const b = (r.length ? r[r.length-1] : window.getSelection().getRangeAt(0).startContainer.parentElement.getBoundingClientRect()).bottom; const d = document.querySelector('#editorDock').getBoundingClientRect().top; return window.scrollY > 80 && b <= d; })()")
+        b('Done')
         assert not errors,errors
-        print('Passed capture, audio playback, persistence, search, tasks, export, reminders, city search, one-time travel, model setup UI, offline request check and layout widths.')
+        print('Passed capture, audio playback, persistence, search, tasks, export, reminders, city search, one-time travel, model setup UI, offline request check, layout widths, Markdown formatting, 4-way tables, floating dock, click-off dismissal and keyboard auto-scroll.')
         browser.close()
     finally:
         process.terminate()
